@@ -3,10 +3,7 @@
 [![CI](https://github.com/c990china/omni-md-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/c990china/omni-md-toolkit/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.14-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-<!-- PyPI 首个版本发布后，取消下面这行的注释：
 [![PyPI](https://img.shields.io/pypi/v/omni-md-toolkit)](https://pypi.org/project/omni-md-toolkit/)
--->
-
 **把任意文档一键转成干净、合规、可人工审阅的 Markdown。**
 
 [English](README.en.md) · [贡献指南 / Contributing](CONTRIBUTING.md)
