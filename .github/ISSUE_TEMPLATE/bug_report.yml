@@ -1,0 +1,52 @@
+name: Bug 报告 / Bug report
+description: 某个子命令的行为不符合预期（转换出错、门禁误判、排版不合规…） / A subcommand does not behave as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请把下面各项尽量填全——**能复现的问题才会被修**。
+        Thanks for the report! Please fill in every section; issues we can reproduce are the ones that get fixed.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么 / What happened
+      description: 期望结果 vs 实际结果 / Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: 复现命令 / Command to reproduce
+      render: shell
+      placeholder: omni-md-toolkit convert "报告.docx"
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: 完整输出 / Full output
+      description: 请贴终端里的原始输出，不要截图 / Paste the raw terminal output rather than a screenshot
+      render: text
+  - type: textarea
+    id: sample
+    attributes:
+      label: 最小样例 / Minimal sample
+      description: 能复现问题的最小文件是什么结构（docx / pptx / pdf / epub…，哪里有合并单元格、备注、分栏）；涉密文档请先脱敏或说明如何自制一份同样结构的小样 / Describe the smallest file that reproduces it (format and structure). Redact private documents, or explain how to build an equivalent sample
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / Version
+      description: omni-md-toolkit --version 的输出 / Output of `omni-md-toolkit --version`
+      placeholder: omni-md-toolkit 1.4.0
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 操作系统与 Python 版本 / OS and Python version
+      placeholder: Windows 11 · Python 3.12
+    validations:
+      required: true

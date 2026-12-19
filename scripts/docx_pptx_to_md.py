@@ -11,8 +11,8 @@
   python docx_pptx_to_md.py pptx "a.pptx" -o "a.md"
 """
 import os, sys, io, re, argparse
-# 用 reconfigure 而不是替换 sys.stdout：稍后加载 md_reorganizer 时它会再包一层
-# io.TextIOWrapper，二次包装会让前一个包装器被回收时关闭底层缓冲，导致后续输出报错。
+# 用 reconfigure 而不是替换 sys.stdout：替换出的 io.TextIOWrapper 被回收时会关闭底层缓冲，
+# 导致后续输出报错（2026-12-19 起 md_reorganizer.py 也已统一改为 reconfigure）。
 try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
@@ -138,7 +138,14 @@ def convert_pptx(src, assets, stem):
     from pptx.enum.shapes import MSO_SHAPE_TYPE
     prs = Presentation(src)
     idx = 0
-    out = []
+    # 文档标题占 H1：规范要求全文最高标题为唯一的 H1，而逐页小节是 `##`；此前不输出 H1，
+    # 导致任何 PPTX 经 convert.py / pipeline.py 都会被门禁 E-STR-01 拦下（2026-12-19 打包验证时实测）。
+    # 优先取演示文稿属性里的标题，没有则用文件基名（与 kindle_to_md 输出 `# 书名` 的做法一致）。
+    try:
+        doc_title = (prs.core_properties.title or "").strip()
+    except Exception:
+        doc_title = ""
+    out = ["# " + (doc_title or stem), ""]
     for si, slide in enumerate(prs.slides, 1):
         out.append("## 第 %d 页" % si)
         shapes = sorted(slide.shapes, key=lambda s: (s.top or 0, s.left or 0))

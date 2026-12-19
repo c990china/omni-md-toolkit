@@ -1,0 +1,108 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "omni-md-toolkit"
+version = "1.4.0"
+description = "任意文档一键转成干净、合规、可人工审阅的 Markdown：Word / Excel / PPT / PDF / 图片 / 网页 / 邮件 / Kindle 电子书 | Turn any document into clean, reviewable Markdown"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE.md"]
+# markitdown 官方要求 >=3.10 且 <3.15
+requires-python = ">=3.10,<3.15"
+authors = [{ name = "c990china" }]
+keywords = [
+    "markdown", "convert", "converter", "docx", "pptx", "pdf", "kindle", "epub",
+    "azw3", "mobi", "office", "markitdown", "lint",
+    "格式转换", "电子书", "排版",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Natural Language :: Chinese (Simplified)",
+    "Natural Language :: English",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Topic :: Utilities",
+]
+
+# 与 requirements.txt 保持一致；发布安装以这里为准。
+dependencies = [
+    "markitdown[all]>=0.1.7",
+    "python-docx>=1.1.0",
+    "python-pptx>=0.6.23",
+    "PyMuPDF>=1.24.0",
+    "pdfplumber>=0.11.0",
+    "pandas>=2.0.0",
+    "openpyxl>=3.1.0",
+    "tabulate>=0.9.0",
+    "requests>=2.31.0",
+    "Pillow>=10.0.0",
+    "pywin32>=306; sys_platform == 'win32'",
+    "mobi>=0.4.1",
+    "beautifulsoup4>=4.12.0",
+    "lxml>=4.9.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/c990china/omni-md-toolkit"
+Repository = "https://github.com/c990china/omni-md-toolkit"
+Issues = "https://github.com/c990china/omni-md-toolkit/issues"
+
+[project.scripts]
+omni-md-toolkit = "omni_md_toolkit.cli:main"
+omdt = "omni_md_toolkit.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "ruff>=0.6"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/omni_md_toolkit"]
+
+# 14 个脚本保持「独立脚本」形态放在仓库的 scripts/ 下（彼此按同目录文件路径互相加载），
+# 安装时整目录随包带上，运行入口按 __file__ 定位，脚本本身零改动。
+[tool.hatch.build.targets.wheel.force-include]
+"scripts" = "omni_md_toolkit/scripts"
+"标题黑名单.txt" = "omni_md_toolkit/标题黑名单.txt"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src",
+    "/scripts",
+    "/tests",
+    "/docs",
+    "/README.md",
+    "/README.en.md",
+    "/CONTRIBUTING.md",
+    "/LICENSE",
+    "/NOTICE.md",
+    "/SKILL.md",
+    "/requirements.txt",
+    "/标题黑名单.txt",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+# 只启用经典最小集：语法错误 + pyflakes。不做风格/重排类检查，保持现有代码风格。
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E741"]        # 原代码以 l 表示 line，是既有写法，不强制改名
+
+[tool.ruff.lint.per-file-ignores]
+# scripts/ 是历史形成的独立脚本集合，存在「同一行多 import / 多语句」「个别未使用导入」
+# 等既有风格（实测为 E401 / E701 / E702 / F401 / F541），不做风格改造；
+# 未定义名字等真正的错误类规则（F8xx、E9）仍然生效。
+"scripts/*.py" = ["E401", "E701", "E702", "F401", "F541"]

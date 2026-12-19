@@ -7,9 +7,16 @@
   python md_reorganizer.py "xxx.md" --no-dedup
   python md_reorganizer.py "xxx.md" --proj-md        # 套用项目规范：去行首 > 、'- '列表转 1）2）3）4）全角编号
 """
-import sys, io, os, argparse, re
+import sys, os, argparse, re
 
-sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
+# 用 reconfigure 而不是替换 sys.stdout（与其余脚本一致）：
+# `sys.stdout = io.TextIOWrapper(sys.stdout.buffer, …)` 会把 stdout 换成新对象；当本脚本被
+# convert.py / docx_pptx_to_md.py / ocr_llm.py 当库加载、或宿主程序随后换回自己的 stdout 时，
+# 这个新包装器被回收会连带关闭底层缓冲，后续所有输出报 "I/O operation on closed file"。
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 # ========== 标点纠错映射 ==========
 # 修复：原版 (r'\.', '。') 和 (r',', '，') 对全文无差别替换，
@@ -606,6 +613,12 @@ def strip_pdf_headers_footers(md_text):
 
 # ========== 合并断裂标题 ==========
 
+# 带自身编号的标题行：`1. 概述` / `1.2 范围` / `3 方法` / `三、结论`
+# （编号后必须跟正文；单独的 `1.`、`2.3`、`一` 仍算断片）
+RE_NUMBERED_HEADING = re.compile(
+    r'^(?:\d{1,4}(?:\.\d{1,4})*[.、．]?\s+\S|[一二三四五六七八九十百]+[、．]\S)')
+
+
 def merge_broken_headings(md_text):
     """合并断裂的多行标题。
     例如：# 一 / # 国内外发展 / # 情况 → # 一、国内外发展情况
@@ -660,6 +673,14 @@ def merge_broken_headings(md_text):
             inner = m.group(1).strip()
             # 不含句末标点且不是完整标题结构 → 可能是片段
             if not re.search(r'[。！？；]$', inner) and not re.match(r'^[（(][一二三四五六七八九十]+[）)]', inner):
+                # ★ 带自身编号的标题是**另一个标题的开始**，不是上一行的断片：Word / EPUB 这类
+                #   结构化来源里，大标题后面紧跟小标题时两行相邻，拼成一行会把小标题弄丢
+                #   （实测 `# 年度报告` + `# 1. 概述` 被拼成 `# 年度报告1. 概述`）。
+                #   只在已经缓冲了断片时判断：断片自己以编号开头（`# 1.1 国内外发展` + `# 情况`）仍照常合并。
+                if buf and RE_NUMBERED_HEADING.match(inner):
+                    flush_buf()
+                    out.append(line)
+                    continue
                 buf.append(line)
                 continue
         flush_buf()

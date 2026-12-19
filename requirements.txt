@@ -1,5 +1,8 @@
 # omni-md-toolkit 全能通用 Markdown 工具包依赖
-# 安装命令：pip install -r requirements.txt
+# 安装命令：pip install -r requirements.txt   （只装依赖、不装包，之后用 python scripts/xxx.py）
+# 直接安装成命令：pip install omni-md-toolkit   （之后用 omni-md-toolkit xxx；依赖清单以 pyproject.toml 为准）
+#
+# 注意：两份清单需保持一致——改这里时同步改 pyproject.toml 的 [project.dependencies]。
 
 # 1) 核心转换引擎（文本/数据型）：markitdown 官方库
 #    负责 docx/pptx/html/xlsx/csv/msg/pdf文本/epub/rtf/odt 等通用格式

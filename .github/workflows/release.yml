@@ -1,0 +1,35 @@
+name: Release
+
+# 推送形如 v1.1.0 的 tag → 先在该 tag 上完整跑一遍 CI（测试 + 构建），通过后发布到 PyPI。
+# 采用 PyPI Trusted Publishing（OIDC），不需要在仓库里保存 PyPI token。
+#
+# 一次性配置（发布前必须做，否则 publish 步骤会报 "not trusted"）：
+#   PyPI → 创建项目 omni-md-toolkit → Manage → Publishing → Add a pending publisher：
+#     owner: c990china   repository: omni-md-toolkit
+#     workflow_name: release.yml   environment: pypi
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: Test & build on ${{ github.ref_name }}
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to PyPI
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write        # Trusted Publishing 所需
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@v1.14.3

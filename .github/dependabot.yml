@@ -1,0 +1,7 @@
+# 每月检查 GitHub Actions 是否有新版本，有则自动提 PR（pypa/gh-action-pypi-publish 等钉在具体版本上的动作靠它跟进）
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

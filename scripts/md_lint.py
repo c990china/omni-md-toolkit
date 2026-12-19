@@ -41,6 +41,11 @@ try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
     pass
+# stderr 也要设：只设 stdout 时，Windows 非 UTF-8 环境下报错里的中文会变成 \uXXXX 转义
+try:
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
 
 # ---------------------------------------------------------------- 规则码表
 
@@ -554,6 +559,12 @@ def source_text(path):
     return None, "不支持的源文件类型：%s（支持 azw3/mobi/kf8/epub/docx/pdf/txt/md）" % ext
 
 
+def _drop_first_h1(text):
+    """去掉首个非空行（仅当它是一级标题），其余原样保留。"""
+    m = re.match(r"\s*# [^\n]*\n?", text)
+    return text[m.end():] if m else text
+
+
 def check_lossless(rep, opt):
     src = rep.source
     if not src:
@@ -571,6 +582,11 @@ def check_lossless(rep, opt):
     except Exception as e:
         rep.add("I-LOSS-02", 0, rep.path, "MD 读取失败：%s" % e)
         return
+    if os.path.splitext(src)[1].lower() in (".azw3", ".mobi", ".kf8", ".epub"):
+        # ★ 电子书的基准与成品首行都是按文件名**合成**的书名 H1（kindle_to_md._build），不是源文件内容。
+        #   基准是用临时名 "src" 抽的，两侧都去掉，否则成品里没有的字母会被算成丢字：
+        #   纯中文的书凑不齐 s / r / c，整本被 E-LOSS-01 拦下。
+        stext, mtext = _drop_first_h1(stext), _drop_first_h1(mtext)
     cs = Counter(norm_for_loss(stext))
     cd = Counter(norm_for_loss(mtext))
     missing = cs - cd
