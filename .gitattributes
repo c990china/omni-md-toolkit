@@ -4,3 +4,4 @@
 *.txt text=auto eol=lf
 *.yml text=auto eol=lf
 *.yaml text=auto eol=lf
+*.toml text=auto eol=lf

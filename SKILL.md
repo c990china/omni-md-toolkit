@@ -6,13 +6,17 @@ description: |
   （azw3/mobi/kf8/epub）一键转成同名 .md：合并单元格精准还原、PPT 演讲者备注同页抽取、
   中文版式自整理、34 条无损质量门禁、扫描件由当前模型看图逐页写稿（零 OCR、零网关）。
   当用户提出「格式转 md」「把这个文件夹里的文件转 md」「整理 md」「根据：... 转 md」时使用。
-version: 1.3.0
+version: 1.4.0
 ---
 
 # omni-md-toolkit · 全能通用 Markdown 转换工具包
 
 > 把任意文档一键转成干净、合规、可人工审阅的 Markdown。
 > 详细说明见仓库根目录 `README.md`。
+>
+> **调用方式**：本包已可 `pip install omni-md-toolkit` 安装，安装后命令为 `omni-md-toolkit <子命令>`
+> （如 `omni-md-toolkit convert "文件.docx"`）；下文按 `python scripts/<子命令>.py` 书写，
+> 适用于克隆仓库、`pip install -r requirements.txt` 后零安装使用的场景。两种写法完全等价。
 
 ## 用法（交给 AI）
 

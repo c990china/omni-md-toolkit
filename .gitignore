@@ -5,6 +5,12 @@ __pycache__/
 .venv/
 venv/
 
+# 构建产物与测试缓存
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
 # 转换产物（写进各自输出目录，不进仓库）
 _pages/
 assets_*/

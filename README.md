@@ -1,6 +1,15 @@
 # omni-md-toolkit · 全能通用 Markdown 转换工具包
 
+[![CI](https://github.com/c990china/omni-md-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/c990china/omni-md-toolkit/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%20%E2%80%93%203.14-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+<!-- PyPI 首个版本发布后，取消下面这行的注释：
+[![PyPI](https://img.shields.io/pypi/v/omni-md-toolkit)](https://pypi.org/project/omni-md-toolkit/)
+-->
+
 **把任意文档一键转成干净、合规、可人工审阅的 Markdown。**
+
+[English](README.en.md) · [贡献指南 / Contributing](CONTRIBUTING.md)
 
 Word / Excel / PPT / PDF（文本型 + 扫描型）/ 图片 / 网页 / 邮件 / 旧版 `.doc` / **Kindle 电子书（azw3 / mobi / kf8 / epub）**——丢给它，产出排版工整、表格无损、图片规范落盘的同名 `.md`。
 
@@ -39,19 +48,44 @@ Word / Excel / PPT / PDF（文本型 + 扫描型）/ 图片 / 网页 / 邮件 / 
 
 ---
 
+## 安装
+
+需要 Python 3.10 – 3.14（随 [markitdown](https://github.com/microsoft/markitdown) 的要求）。
+
+```bash
+# pip（推荐）：装完即有 omni-md-toolkit 命令（短别名 omdt）
+pip install omni-md-toolkit
+
+# 从源码安装
+pip install "git+https://github.com/c990china/omni-md-toolkit.git"
+
+# uv：markitdown[all] 依赖一个预发布版的 azure-ai-contentunderstanding，
+#    uv 默认不放行预发布，必须显式加 --prerelease allow（pip 会自动放行）
+uv tool install --prerelease allow omni-md-toolkit
+
+# 只装依赖、不装包（保留 `python scripts/xxx.py` 的用法，适合让 AI 助手按 SKILL.md 走全流程）
+git clone https://github.com/c990china/omni-md-toolkit.git
+pip install -r requirements.txt
+```
+
+安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
+参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
+`omni-md-toolkit list` 列出全部 14 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+
+---
+
 ## 快速开始
 
 ```bash
-# 1) 安装依赖（Python 3.8+）
-pip install -r requirements.txt
+# 1) 单文件转换：产出与源文件同名的 <基名>.md
+omni-md-toolkit convert "工作报告.docx"
 
-# 2) 单文件转换：产出与源文件同名的 <基名>.md
-python scripts/convert.py "工作报告.docx"
-
-# 3) 批量转换整个文件夹（自动整理 + 门禁体检）
-python scripts/pipeline.py "D:\待处理文档"
-python scripts/pipeline.py "D:\待处理文档" --skip-exists   # 断点续跑
+# 2) 批量转换整个文件夹（自动整理 + 门禁体检）
+omni-md-toolkit pipeline "D:\待处理文档"
+omni-md-toolkit pipeline "D:\待处理文档" --skip-exists   # 断点续跑
 ```
+
+未安装包时写成 `python scripts/convert.py "工作报告.docx"`、`python scripts/pipeline.py "D:\待处理文档"`，效果相同。
 
 转换链路全自动：**内容转换 → 图片反解落盘 → 版式自整理 → 广告水印清理 → 34 条质量门禁**。
 任何一步失败都会明确报错，**绝不把没整理的半成品当成品交付**。
@@ -59,9 +93,9 @@ python scripts/pipeline.py "D:\待处理文档" --skip-exists   # 断点续跑
 ### 扫描件 / 图片：两步走
 
 ```bash
-python scripts/convert.py "扫描件.pdf"     # 第 1 步：渲染页面 + 打印作业单
+omni-md-toolkit convert "扫描件.pdf"     # 第 1 步：渲染页面 + 打印作业单（退出码 3 = 待接手，不是失败）
 # 按照作业单，由当前大模型逐页看图，把内容写进 _pages/<基名>/page_NN_ocr.md
-python scripts/convert.py "扫描件.pdf"     # 第 2 步：重跑即自动合并 + 整理 + 门禁
+omni-md-toolkit convert "扫描件.pdf"     # 第 2 步：重跑即自动合并 + 整理 + 门禁
 ```
 
 支持断点续跑：已存在的逐页稿自动跳过，中断后随时继续。
@@ -101,28 +135,34 @@ python scripts/ad_clean.py "a.md" --ad-image   # 广告水印清理（图片广�
 
 ```
 omni-md-toolkit/
-├── README.md                本文
-├── LICENSE                  MIT
-├── NOTICE.md                第三方组件与许可
+├── README.md / README.en.md
+├── LICENSE / NOTICE.md      # MIT；第三方组件与许可清单
+├── pyproject.toml           # PyPI 打包配置（依赖以这里为准，requirements.txt 与之保持一致）
 ├── requirements.txt
 ├── 标题黑名单.txt             # 标题误判的可持续压制入口（每行一条）
+├── SKILL.md                 # 给 AI 助手用的流程说明
 ├── docs/
 │   └── 版式自整理规范.md      # 排版目标态 + 34 条门禁规则表
-└── scripts/
-    ├── convert.py            # 单文件统一入口（路由派发）
-    ├── pipeline.py           # 目录级批量一键流水线
-    ├── md_reorganizer.py     # 版式自整理内核
-    ├── md_lint.py            # 34 条质量门禁
-    ├── docx_merge_table.py   # Word 合并单元格精准还原
-    ├── docx_pptx_to_md.py    # PPT 逐页 + 演讲者备注抽取
-    ├── doc_to_docx.py        # 旧版 .doc 经 Word COM 转 docx
-    ├── extract_text_pdf.py   # 文本型 PDF 原生分栏抽取
-    ├── kindle_to_md.py       # Kindle 电子书原生解包抽取
-    ├── ocr_llm.py            # 扫描件两段式直识（渲染 + 作业单）
-    ├── ad_clean.py           # 广告水印清理
-    ├── media_extract.py      # 跨格式图片抽离落盘
-    ├── fix_tables.py         # MD 表格事后修复
-    └── llm_review.py         # 语义核对作业单（第二段入口）
+├── src/omni_md_toolkit/
+│   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
+│   ├── __main__.py          # `python -m omni_md_toolkit`
+│   └── __init__.py
+├── scripts/                 # 14 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+│   ├── convert.py            # 单文件统一入口（路由派发）
+│   ├── pipeline.py           # 目录级批量一键流水线
+│   ├── md_reorganizer.py     # 版式自整理内核
+│   ├── md_lint.py            # 34 条质量门禁
+│   ├── docx_merge_table.py   # Word 合并单元格精准还原
+│   ├── docx_pptx_to_md.py    # PPT 逐页 + 演讲者备注抽取
+│   ├── doc_to_docx.py        # 旧版 .doc 经 Word COM 转 docx
+│   ├── extract_text_pdf.py   # 文本型 PDF 原生分栏抽取
+│   ├── kindle_to_md.py       # Kindle 电子书原生解包抽取
+│   ├── ocr_llm.py            # 扫描件两段式直识（渲染 + 作业单）
+│   ├── ad_clean.py           # 广告水印清理
+│   ├── media_extract.py      # 跨格式图片抽离落盘
+│   ├── fix_tables.py         # MD 表格事后修复
+│   └── llm_review.py         # 语义核对作业单（第二段入口）
+└── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
 
 ---
@@ -156,6 +196,19 @@ omni-md-toolkit/
 - `pywin32`（PSF-2.0，仅 Windows）——旧版 `.doc` 的 Word COM 转换。
 
 完整许可清单见 [NOTICE.md](NOTICE.md)。
+
+---
+
+## 参与贡献
+
+报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
+（涉及隐私的文档请先做脱敏）。改代码请看[贡献指南](CONTRIBUTING.md)：
+
+```bash
+pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
+pytest                       # 42 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测
+ruff check src scripts tests
+```
 
 ---
 

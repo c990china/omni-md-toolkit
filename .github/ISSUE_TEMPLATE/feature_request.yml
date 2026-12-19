@@ -1,0 +1,27 @@
+name: 功能建议 / Feature request
+description: 新子命令、新选项或流程改进 / A new subcommand, option or workflow improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 想解决什么问题 / The problem you want to solve
+      description: 先说场景和痛点，再说方案 / Describe the use case first, the solution second
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望的用法 / What you would like to be able to do
+      description: 举例写出你希望的命令和输出 / Show the command and output you would expect
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 目前怎么绕过去的 / How you work around it today
+  - type: textarea
+    id: context
+    attributes:
+      label: 补充说明 / Anything else
