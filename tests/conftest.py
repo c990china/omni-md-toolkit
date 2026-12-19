@@ -110,8 +110,11 @@ EPUB_CH2 = ("a_chapter_two.xhtml", "第二章 转折", "这是第二章的正文
 EPUB_TITLE = "测试之书"
 
 
-def make_epub(path):
-    """最小合法 EPUB：mimetype + container.xml + content.opf（spine：第二章在前）+ 两章 XHTML。"""
+def make_epub(path, title=EPUB_TITLE):
+    """最小合法 EPUB：mimetype + container.xml + content.opf（spine：第二章在前）+ 两章 XHTML。
+
+    title=None 生成**没有 <dc:title>** 的书（不少 azw3/mobi 如此），用于覆盖「书名由输出文件名合成」的情形。
+    """
     def xhtml(title, body):
         return ('<?xml version="1.0" encoding="utf-8"?>'
                 '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>%s</title></head>'
@@ -122,7 +125,7 @@ def make_epub(path):
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="uid">urn:uuid:12345678-test</dc:identifier>
-    <dc:title>%s</dc:title>
+    %s
     <dc:creator>测试作者</dc:creator>
     <dc:language>zh</dc:language>
   </metadata>
@@ -131,7 +134,7 @@ def make_epub(path):
     <item id="c2" href="%s" media-type="application/xhtml+xml"/>
   </manifest>
   <spine><itemref idref="c2"/><itemref idref="c1"/></spine>
-</package>""" % (EPUB_TITLE, ch1[0], ch2[0])
+</package>""" % ("<dc:title>%s</dc:title>" % title if title else "", ch1[0], ch2[0])
     container = """<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>

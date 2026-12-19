@@ -39,6 +39,22 @@ def test_shipped_title_blacklist_is_found_next_to_scripts():
     assert all("#" not in w for w in mr._EXTRA_TITLE_BLACKLIST)   # 注释行不入表
 
 
+def test_numbered_heading_right_after_a_title_stays_a_separate_heading():
+    """大标题后紧跟带编号的小标题是两个标题（Word / EPUB 里两行相邻），不能当断裂标题拼成一行。"""
+    mr = load_script("md_reorganizer")
+    src = "# 年度报告\n# 1. 概述\n概述正文。\n# 2. 展望\n展望正文。\n"
+    out = mr.full_reorganize(src)
+    assert out == "# 年度报告\n\n## 1. 概述\n概述正文。\n\n## 2. 展望\n展望正文。\n"
+    assert mr.full_reorganize(out) == out                     # 幂等
+
+
+def test_merge_broken_headings_still_joins_real_fragments():
+    mr = load_script("md_reorganizer")
+    assert mr.merge_broken_headings("# 一\n# 国内外发展\n# 情况\n正文。") == "# 一、国内外发展情况\n正文。"
+    # 断片自己以编号开头：后面那行没有编号，仍是同一标题的断片
+    assert mr.merge_broken_headings("# 1.1 国内外发展\n# 情况\n正文。") == "# 1.1 国内外发展情况\n正文。"
+
+
 # ---------------------------------------------------------------- md_lint
 
 def _lint_json(md_path, monkeypatch, capsys, *extra):
@@ -99,6 +115,28 @@ def test_lint_reports_loss_against_source_docx(tmp_path, monkeypatch, capsys, sa
     md.write_text("# 报告\n\n" + DOCX_PARAS[0] + "\n", encoding="utf-8")      # 少了第二段和表格
     rc, rep = _lint_json(md, monkeypatch, capsys, "--source", str(sample_docx))
     assert rc == 1 and "E-LOSS-01" in _codes(rep)
+
+
+def test_lint_loss_check_ignores_the_generated_book_title_for_untitled_ebooks(tmp_path, monkeypatch, capsys):
+    """元数据里没有书名的电子书：H1 是按输出文件名**合成**的，不是源文件内容。
+
+    比对基准是用临时名 "src" 抽的，成品标题则是输出文件名，两侧标题不同；书里凑不齐 s / r / c 时
+    （纯中文书）会被报成缺 3 个字符，整本被拦下。
+    """
+    from conftest import EPUB_CH1, make_epub
+
+    epub = make_epub(tmp_path / "书.epub", title=None)
+    k = load_script("kindle_to_md")
+    md = tmp_path / "之书.md"
+    text = k.extract(str(epub), str(tmp_path / "assets"), "之书")
+    assert text.startswith("# 之书\n")                    # 书名由文件名合成
+    md.write_text(text, encoding="utf-8")
+    rc, rep = _lint_json(md, monkeypatch, capsys, "--source", str(epub))
+    assert "E-LOSS-01" not in _codes(rep)                 # 一字未删：不报丢字
+
+    md.write_text(text.replace(EPUB_CH1[2], ""), encoding="utf-8")   # 删掉一章正文
+    rc, rep = _lint_json(md, monkeypatch, capsys, "--source", str(epub))
+    assert rc == 1 and "E-LOSS-01" in _codes(rep)         # 真丢字仍然拦下
 
 
 def test_rule_table_matches_readme():
