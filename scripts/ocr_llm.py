@@ -216,7 +216,6 @@ def handoff_text(src_path, plan):
     L.append("     若你（当前模型）没有视觉能力：请使用者提供一个视觉模型的")
     L.append("     【模型名 / 网关地址 / 密钥】，由你自行调用它完成识别（本工具不做 OCR、")
     L.append("     不含网关调用代码）；或切换到具备视觉能力的模型后重跑。")
-    L.append("     或切换到具备视觉能力的模型后重跑本命令。")
     return "\n".join(L)
 
 
