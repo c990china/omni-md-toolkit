@@ -7,9 +7,16 @@
   python md_reorganizer.py "xxx.md" --no-dedup
   python md_reorganizer.py "xxx.md" --proj-md        # 套用项目规范：去行首 > 、'- '列表转 1）2）3）4）全角编号
 """
-import sys, io, os, argparse, re
+import sys, os, argparse, re
 
-sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8")
+# 用 reconfigure 而不是替换 sys.stdout（与其余脚本一致）：
+# `sys.stdout = io.TextIOWrapper(sys.stdout.buffer, …)` 会把 stdout 换成新对象；当本脚本被
+# convert.py / docx_pptx_to_md.py / ocr_llm.py 当库加载、或宿主程序随后换回自己的 stdout 时，
+# 这个新包装器被回收会连带关闭底层缓冲，后续所有输出报 "I/O operation on closed file"。
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 # ========== 标点纠错映射 ==========
 # 修复：原版 (r'\.', '。') 和 (r',', '，') 对全文无差别替换，
