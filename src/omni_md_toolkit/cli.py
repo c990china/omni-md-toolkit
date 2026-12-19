@@ -64,7 +64,24 @@ def _epilog() -> str:
     return "\n".join(lines)
 
 
+def _utf8_stdio():
+    """把 stdout / stderr 统一成 UTF-8（与各脚本自身的做法一致）。
+
+    Windows 上输出一旦被管道或重定向捕获，默认编码是本地代码页（英文系统 cp1252、中文系统 cp936）。
+    入口自己的输出（帮助、`list`、参数报错）全含中文，在 cp1252 下会直接
+    UnicodeEncodeError；各脚本写到 stderr 的中文则会变成 \\uXXXX 转义。
+    交互式终端走宽字符 API，本来就是 UTF-8，这里等于空操作。
+    """
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv=None):
+    _utf8_stdio()
     argv = list(sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(
         prog="omni-md-toolkit",

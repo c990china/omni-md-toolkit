@@ -41,6 +41,11 @@ try:
     sys.stdout.reconfigure(encoding="utf-8")
 except Exception:
     pass
+# stderr 也要设：只设 stdout 时，Windows 非 UTF-8 环境下报错里的中文会变成 \uXXXX 转义
+try:
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
 
 # ---------------------------------------------------------------- 规则码表
 

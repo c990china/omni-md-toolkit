@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        # Linux 固定用 ubuntu-24.04：ubuntu-latest 已是 26.04，不再提供 Python 3.9 的安装包
+        os: [ubuntu-24.04, windows-latest]
         python-version: ["3.10", "3.12", "3.14"]
     steps:
       - uses: actions/checkout@v7
