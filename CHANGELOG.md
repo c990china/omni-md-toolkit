@@ -8,8 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Packaged the project for PyPI as `omni-md-toolkit`: `pip install omni-md-toolkit`, with the `omni-md` and `omni-md-gui` entry points (Python 3.10+).
-- Added a test suite of 47 tests and GitHub Actions CI running on Python 3.10, 3.12, and 3.13.
+- Packaged the project for PyPI as `omni-md-toolkit` (`pip install omni-md-toolkit`), with the `omni-md-toolkit` and `omdt` console entry points; requires Python 3.10+.
+- Added a test suite of 47 tests and GitHub Actions CI (Windows, Python 3.10 / 3.12 / 3.13).
 - Added `CONTRIBUTING.md` plus issue and pull request templates.
 - Added an English README (`README.en.md`), PyPI/CI/Python/license badges, and repository topics.
 
@@ -20,6 +20,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The GUI no longer crashes when the output file name is empty.
 - Fixed cross-drive path handling on Windows and `UnicodeDecodeError` on cp932-encoded (Shift_JIS) files.
 - The GUI "stop" button now actually terminates the running conversion subprocess.
+- Forced UTF-8 for stderr to avoid garbled output on Windows consoles.
+- `md_reorganizer` no longer merges a parent heading that still has content; `md_lint` no longer false-positives on ebook title headings.
 
 ### Changed
 
