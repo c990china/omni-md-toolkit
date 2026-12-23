@@ -203,7 +203,7 @@ omni-md-toolkit/
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 42 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测
+pytest                       # 47 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测
 ruff check src scripts tests
 ```
 
