@@ -9,7 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Packaged the project for PyPI as `omni-md-toolkit` (`pip install omni-md-toolkit`), with the `omni-md-toolkit` and `omdt` console entry points; requires Python 3.10+.
-- Added a test suite of 47 tests and GitHub Actions CI (Windows, Python 3.10 / 3.12 / 3.13).
+- Added a test suite of 47 tests and GitHub Actions CI (Windows and Ubuntu, Python 3.10 / 3.12 / 3.14).
 - Added `CONTRIBUTING.md` plus issue and pull request templates.
 - Added an English README (`README.en.md`), PyPI/CI/Python/license badges, and repository topics.
 
