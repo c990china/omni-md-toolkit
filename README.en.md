@@ -85,10 +85,15 @@ python examples/rag_ingest.py --demo -o ./rag_demo_out
 
 # Your own folder (--recursive scans subdirectories)
 python examples/rag_ingest.py ./docs -o ./rag_out --recursive
+
+# Also emit heading-aware chunks to chunks.jsonl (--max-chars defaults to 1200)
+python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks --max-chars 1200
 ```
 
 Each source file becomes a same-named `.md`, plus a `manifest.jsonl` with one metadata record per
-line. Use `--no-gate` for table-like files without an H1 (e.g. CSV); the demo enables it by default.
+line. With `--chunks`, a `chunks.jsonl` is also written: heading-aware chunks, one per line with
+`text`, `heading_path`, `source`, `chunk_index`, and `char_count`, targeting at most `--max-chars`
+(default 1200) per chunk; a single oversized code fence, table, or paragraph is kept intact. Use `--no-gate` for table-like files without an H1 (e.g. CSV); the demo enables it by default.
 
 ## Design: two stages
 

@@ -110,9 +110,14 @@ python examples/rag_ingest.py --demo -o ./rag_demo_out
 
 # 转换自己的文档文件夹（--recursive 递归子目录）
 python examples/rag_ingest.py ./docs -o ./rag_out --recursive
+
+# 同时按标题层级分块，输出 chunks.jsonl（--max-chars 默认 1200）
+python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks --max-chars 1200
 ```
 
 产物为每个源文件一份同名 `.md`，外加 `manifest.jsonl`（每行一条元数据）。
+加 `--chunks` 后另生成 `chunks.jsonl`：按标题层级分块，每行含 `text`、`heading_path`、`source`、`chunk_index`、`char_count`，
+块长目标不超过 `--max-chars`（默认 1200）；单个代码块、表格或段落本身超长时整体保留，不从中间切断。
 无 H1 标题的表格类文件（如 CSV）可用 `--no-gate` 跳过门禁；演示模式已默认开启。
 
 ---
@@ -221,7 +226,7 @@ omni-md-toolkit/
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 62 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测、边界用例
+pytest                       # 71 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测、边界用例
 ruff check src scripts tests
 ```
 
