@@ -99,6 +99,24 @@ omni-md-toolkit convert "扫描件.pdf"     # 第 2 步：重跑即自动合并 
 
 ---
 
+## RAG 预处理示例
+
+把一个文件夹的文档批量转成 Markdown，并生成 JSONL 元数据清单（源文件、输出文件、标题、字符数、纯文本长度），
+可直接接分块与向量化流程。示例只用标准库 + 本包，见 [examples/rag_ingest.py](examples/rag_ingest.py)：
+
+```bash
+# 离线演示：自动生成合成样例（.md / .txt / .csv），无需准备文件
+python examples/rag_ingest.py --demo -o ./rag_demo_out
+
+# 转换自己的文档文件夹（--recursive 递归子目录）
+python examples/rag_ingest.py ./docs -o ./rag_out --recursive
+```
+
+产物为每个源文件一份同名 `.md`，外加 `manifest.jsonl`（每行一条元数据）。
+无 H1 标题的表格类文件（如 CSV）可用 `--no-gate` 跳过门禁；演示模式已默认开启。
+
+---
+
 ## 核心设计：两段式交付
 
 **第一段（脚本，确定、免费、可复现）** 管版式：合并断行、定标题层级、去页眉页脚、压空行。
@@ -203,7 +221,7 @@ omni-md-toolkit/
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 47 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测
+pytest                       # 62 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测、边界用例
 ruff check src scripts tests
 ```
 

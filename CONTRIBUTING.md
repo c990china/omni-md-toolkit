@@ -19,7 +19,7 @@ cd omni-md-toolkit
 python -m venv .venv && .venv/Scripts/activate      # macOS / Linux: source .venv/bin/activate
 pip install -e ".[dev]"                              # 依赖较重（markitdown[all]、pandas、PyMuPDF…），首次安装需要几分钟
 
-pytest                                  # 47 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测
+pytest                                  # 62 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测、边界用例
 ruff check src scripts tests            # 静态检查（只查语法错误与未使用/未定义的名字）
 ```
 

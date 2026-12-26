@@ -73,6 +73,23 @@ omni-md-toolkit convert "scan.pdf"     # pass 2: rerun — pages are merged, nor
 
 Finished pages are skipped automatically, so you can resume at any time.
 
+## RAG ingestion example
+
+Convert a folder of documents to Markdown plus a JSONL metadata sidecar (source, output, title,
+character count, plain-text length), ready for chunking and embedding. The example uses only the
+standard library and this package — see [examples/rag_ingest.py](examples/rag_ingest.py):
+
+```bash
+# Offline demo with synthetic .md / .txt / .csv inputs
+python examples/rag_ingest.py --demo -o ./rag_demo_out
+
+# Your own folder (--recursive scans subdirectories)
+python examples/rag_ingest.py ./docs -o ./rag_out --recursive
+```
+
+Each source file becomes a same-named `.md`, plus a `manifest.jsonl` with one metadata record per
+line. Use `--no-gate` for table-like files without an H1 (e.g. CSV); the demo enables it by default.
+
 ## Design: two stages
 
 **Stage 1 (scripts — deterministic, free, reproducible)** owns layout: join broken lines, set heading levels, strip headers and footers, collapse blank lines.
