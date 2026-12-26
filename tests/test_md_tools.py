@@ -55,6 +55,137 @@ def test_merge_broken_headings_still_joins_real_fragments():
     assert mr.merge_broken_headings("# 1.1 国内外发展\n# 情况\n正文。") == "# 1.1 国内外发展情况\n正文。"
 
 
+def test_full_reorganize_preserves_fenced_code_block_with_language():
+    """回归：代码块起始围栏 ```bash 不得与第一行代码粘连成一行。"""
+    mr = load_script("md_reorganizer")
+    src = (
+        "# RAG Demo\n\n"
+        "```bash\n"
+        "python examples/rag_ingest.py --demo --chunks\n"
+        "echo done\n"
+        "```\n"
+    )
+    out = mr.full_reorganize(src)
+    lines = out.splitlines()
+    assert "```bash" in lines
+    assert "python examples/rag_ingest.py --demo --chunks" in lines
+    assert "echo done" in lines
+    assert "```" in lines
+    assert mr.full_reorganize(out) == out
+
+
+def test_full_reorganize_preserves_plain_and_tilde_code_fences():
+    """回归：无语言标签的 ``` 和 ~~~ 围栏及其中内容均应逐行保留。"""
+    mr = load_script("md_reorganizer")
+    src = (
+        "# Fences\n\n"
+        "```\n"
+        "alpha\n"
+        "beta\n"
+        "```\n\n"
+        "~~~python\n"
+        "x = 1\n"
+        "y = 2\n"
+        "~~~\n"
+    )
+    out = mr.full_reorganize(src)
+    lines = out.splitlines()
+    assert "```" in lines and "alpha" in lines and "beta" in lines
+    assert "~~~python" in lines and "x = 1" in lines and "y = 2" in lines and "~~~" in lines
+
+
+def test_full_reorganize_preserves_consecutive_list_items():
+    """回归：连续的中文/英文无序列表项不得被合并为同一行；fix_runon_paragraphs 亦不得合并有序列表项。"""
+    mr = load_script("md_reorganizer")
+    src = (
+        "# 中文检索示例\n\n"
+        "- 支持中文文件名与正文\n"
+        "- 生成 JSONL 元数据清单\n\n"
+        "- First English item\n"
+        "- Second English item\n"
+    )
+    out = mr.full_reorganize(src)
+    lines = out.splitlines()
+    assert "- 支持中文文件名与正文" in lines
+    assert "- 生成 JSONL 元数据清单" in lines
+    assert "- First English item" in lines
+    assert "- Second English item" in lines
+    assert mr.full_reorganize(out) == out
+    # 单独验证 fix_runon_paragraphs 本身不会合并有序列表行。
+    assert mr.fix_runon_paragraphs("1. 第一步\n2. 第二步\n") == "1. 第一步\n2. 第二步\n"
+
+
+def test_full_reorganize_preserves_consecutive_numbered_list_items():
+    """回归：连续的短编号列表项（1. / 2. / 3.）经 full_reorganize 不得被误升为 ## 标题。"""
+    mr = load_script("md_reorganizer")
+    src = (
+        "# 步骤\n\n"
+        "1. 第一步\n"
+        "2. 第二步\n"
+        "3. 第三步\n"
+    )
+    out = mr.full_reorganize(src)
+    lines = out.splitlines()
+    assert "1. 第一步" in lines
+    assert "2. 第二步" in lines
+    assert "3. 第三步" in lines
+    assert not any(ln.startswith("## 1.") for ln in lines)
+    assert mr.full_reorganize(out) == out
+
+
+def test_full_reorganize_preserves_fenced_code_punct_and_comments():
+    """回归：围栏代码块内的中文标点、# 注释、--- 与编号行必须原样保留，围栏外仍按原规则规范化。"""
+    mr = load_script("md_reorganizer")
+    src = (
+        "# 围栏测试\n\n"
+        "中文,逗号和中文(括号)以及中文.\n\n"
+        "```python\n"
+        "# comment inside code\n"
+        "msg = '中文,逗号和中文(括号)以及中文.'\n"
+        "---\n"
+        "1. code note\n"
+        "```\n\n"
+        "~~~bash\n"
+        "# shell comment\n"
+        "echo '中文,测试.'\n"
+        "~~~\n"
+    )
+    out = mr.full_reorganize(src)
+    # 围栏外：照常规范化
+    assert "中文，逗号和中文（括号）以及中文。" in out
+    # 围栏内：逐字原样保留（含起始/结束围栏、# 注释、半角标点、---、1. ）
+    assert (
+        "```python\n"
+        "# comment inside code\n"
+        "msg = '中文,逗号和中文(括号)以及中文.'\n"
+        "---\n"
+        "1. code note\n"
+        "```"
+    ) in out
+    assert (
+        "~~~bash\n"
+        "# shell comment\n"
+        "echo '中文,测试.'\n"
+        "~~~"
+    ) in out
+    assert mr.full_reorganize(out) == out
+
+
+def test_full_reorganize_preserves_unclosed_code_fence_verbatim():
+    """回归：未闭合的代码围栏之后直到文件末尾的内容必须原样保留。"""
+    mr = load_script("md_reorganizer")
+    src = (
+        "# 未闭合围栏\n\n"
+        "外面的中文,标点.\n\n"
+        "```python\n"
+        "# keep me\n"
+        "text = '中文,标点.'\n"
+    )
+    out = mr.full_reorganize(src)
+    assert "外面的中文，标点。" in out
+    assert "```python\n# keep me\ntext = '中文,标点.'" in out
+
+
 # ---------------------------------------------------------------- md_lint
 
 def _lint_json(md_path, monkeypatch, capsys, *extra):
