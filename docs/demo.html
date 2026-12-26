@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>omni-md-toolkit · Offline Markdown Demo</title>
+  <style>
+    :root {
+      --bg: #faf9f6;
+      --surface: #ffffff;
+      --surface-muted: #f3f1ec;
+      --ink: #1d2129;
+      --ink-muted: #5a6270;
+      --border: #e2dfd7;
+      --accent: #146c5b;
+      --accent-hover: #0f5446;
+      --accent-soft: #e6f2ef;
+      --danger-bg: #fdf0ef;
+      --danger-border: #e5b8b4;
+      --danger-ink: #8f2d26;
+      --ok-bg: #edf7f4;
+      --ok-border: #b6dfd3;
+      --ok-ink: #125849;
+      --radius: 10px;
+      --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.55;
+    }
+
+    .page {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 20px 40px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.45rem;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand p {
+      margin: 6px 0 0;
+      color: var(--ink-muted);
+      font-size: 0.94rem;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      letter-spacing: 0.01em;
+    }
+
+    .repo-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .repo-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .privacy-bar {
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--ok-ink);
+      font-size: 0.86rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .privacy-bar strong { font-weight: 600; }
+
+    .controls-card {
+      margin-top: 16px;
+      padding: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .dropzone {
+      border: 2px dashed #c8c4b8;
+      border-radius: 8px;
+      padding: 28px 16px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .dropzone:hover,
+    .dropzone:focus-visible,
+    .dropzone.is-dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      outline: none;
+    }
+
+    .dropzone-title {
+      font-size: 1rem;
+      font-weight: 600;
+      margin: 0 0 4px;
+    }
+
+    .dropzone-sub {
+      margin: 0;
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+    }
+
+    .samples-row {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.86rem;
+      cursor: pointer;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      padding: 6px 12px;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: #ffffff;
+    }
+
+    .message {
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    .message.is-visible { display: block; }
+
+    .message.is-error {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-ink);
+    }
+
+    .message.is-ok {
+      background: var(--ok-bg);
+      border: 1px solid var(--ok-border);
+      color: var(--ok-ink);
+    }
+
+    .workspace {
+      margin-top: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--surface-muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+
+    .tab {
+      border: none;
+      background: transparent;
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      border-radius: 5px;
+      color: var(--ink-muted);
+    }
+
+    .tab.is-active {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .tab.is-active:hover { color: #ffffff; }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .meta {
+      font-size: 0.8rem;
+      color: var(--ink-muted);
+      margin-right: 4px;
+    }
+
+    .panes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 360px;
+    }
+
+    .panes[data-mode="preview"] { grid-template-columns: 1fr; }
+    .panes[data-mode="preview"] .pane-source { display: none; }
+    .panes[data-mode="source"] { grid-template-columns: 1fr; }
+    .panes[data-mode="source"] .pane-preview { display: none; }
+
+    .pane {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pane-source { border-right: 1px solid var(--border); }
+    .panes[data-mode="source"] .pane-source { border-right: none; }
+
+    .pane-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-muted);
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      background: #fcfbf9;
+    }
+
+    .source-output {
+      flex: 1;
+      width: 100%;
+      min-height: 320px;
+      border: none;
+      resize: vertical;
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.55;
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    .source-output:focus { outline: none; }
+
+    .preview-output {
+      flex: 1;
+      padding: 16px 20px;
+      overflow: auto;
+      max-height: 560px;
+      font-size: 0.94rem;
+      line-height: 1.65;
+    }
+
+    .preview-empty {
+      color: var(--ink-muted);
+      font-style: italic;
+    }
+
+    .preview-output h1 { font-size: 1.45rem; margin: 0 0 0.7em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border); }
+    .preview-output h2 { font-size: 1.2rem; margin: 1.1em 0 0.5em; }
+    .preview-output h3 { font-size: 1.05rem; margin: 1em 0 0.4em; }
+    .preview-output h4, .preview-output h5, .preview-output h6 { font-size: 0.96rem; margin: 0.9em 0 0.35em; }
+    .preview-output p { margin: 0 0 0.75em; }
+    .preview-output ul, .preview-output ol { margin: 0 0 0.75em; padding-left: 1.4em; }
+    .preview-output blockquote {
+      margin: 0 0 0.75em;
+      padding: 6px 12px;
+      border-left: 3px solid var(--accent);
+      background: var(--bg);
+      color: var(--ink-muted);
+    }
+    .preview-output pre {
+      margin: 0 0 0.85em;
+      padding: 12px;
+      border-radius: 7px;
+      background: #f4f2ec;
+      border: 1px solid var(--border);
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.83rem;
+      line-height: 1.5;
+    }
+    .preview-output code {
+      font-family: var(--font-mono);
+      font-size: 0.86em;
+      background: #f4f2ec;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    .preview-output pre code { background: none; padding: 0; }
+    .preview-output table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 0.9em;
+      font-size: 0.88rem;
+      display: block;
+      overflow-x: auto;
+    }
+    .preview-output th, .preview-output td {
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .preview-output th {
+      background: var(--surface-muted);
+      font-weight: 600;
+    }
+    .preview-output a { color: var(--accent); }
+    .preview-output hr { border: none; border-top: 1px solid var(--border); margin: 1em 0; }
+
+    footer {
+      margin-top: 18px;
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    footer a { color: var(--accent); }
+
+    @media (max-width: 780px) {
+      .panes { grid-template-columns: 1fr; }
+      .pane-source { border-right: none; border-bottom: 1px solid var(--border); }
+      .source-output { min-height: 220px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header>
+      <div class="brand">
+        <h1>
+          omni-md-toolkit
+          <span class="badge">Offline Browser Demo</span>
+        </h1>
+        <p>本地轻量体验：将 <code>.csv</code> / <code>.txt</code> / <code>.md</code> 转为干净 Markdown（完整 DOCX/PPTX/PDF/EPUB 引擎请使用 Python CLI）。</p>
+      </div>
+      <a class="repo-link" href="https://github.com/c990china/omni-md-toolkit" target="_blank" rel="noopener noreferrer">
+        GitHub 仓库 ↗
+      </a>
+    </header>
+
+    <div class="privacy-bar" role="status">
+      <strong>隐私承诺 / Privacy:</strong>
+      全部转换 100% 在浏览器本地完成——不上传任何服务器、无付费 API、无统计埋点、无外部网络请求，可双击直接离线打开（<code>file://</code>）。
+    </div>
+
+    <section class="controls-card" aria-label="File input">
+      <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="选择或拖放 .txt、.md、.csv 文件">
+        <p class="dropzone-title">拖放文件到此处，或点击选择文件</p>
+        <p class="dropzone-sub">支持 <code>.csv</code>、<code>.txt</code>、<code>.md</code> · 单文件建议不超过 5 MB</p>
+        <input id="fileInput" type="file" accept=".csv,.txt,.md,text/csv,text/plain,text/markdown" hidden>
+      </div>
+
+      <div class="samples-row">
+        <span>没有现成文件？试试内置样例：</span>
+        <button type="button" id="sampleCsvBtn">样例 CSV（含引号/逗号/竖线）</button>
+        <button type="button" id="sampleTxtBtn">样例 TXT（中文段落）</button>
+        <button type="button" id="sampleMdBtn">样例 MD（标准化）</button>
+        <button type="button" id="clearBtn">清空</button>
+      </div>
+
+      <div id="statusMsg" class="message" role="alert"></div>
+    </section>
+
+    <section class="workspace" aria-label="Markdown output">
+      <div class="toolbar">
+        <div class="tabs" role="tablist" aria-label="View mode">
+          <button type="button" class="tab is-active" role="tab" data-mode="split" aria-selected="true">分栏 Split</button>
+          <button type="button" class="tab" role="tab" data-mode="preview" aria-selected="false">渲染预览 Preview</button>
+          <button type="button" class="tab" role="tab" data-mode="source" aria-selected="false">源码 Source</button>
+        </div>
+        <div class="actions">
+          <span id="metaInfo" class="meta"></span>
+          <button type="button" id="copyBtn" disabled>复制 Markdown</button>
+          <button type="button" id="downloadBtn" class="btn-primary" disabled>下载 .md</button>
+        </div>
+      </div>
+
+      <div id="panes" class="panes" data-mode="split">
+        <div class="pane pane-source">
+          <div class="pane-label">Markdown Source</div>
+          <textarea id="sourceOutput" class="source-output" readonly placeholder="转换后的 Markdown 源码会显示在这里……"></textarea>
+        </div>
+        <div class="pane pane-preview">
+          <div class="pane-label">Rendered Preview (XSS-safe)</div>
+          <div id="previewOutput" class="preview-output">
+            <p class="preview-empty">请上传文件或点击上方内置样例查看渲染结果。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>需要转换 DOCX、PPTX、PDF、Excel、EPUB 或运行 34 条质量门禁？请使用 Python 工具包。</span>
+      <span><a href="https://github.com/c990china/omni-md-toolkit" target="_blank" rel="noopener noreferrer">github.com/c990china/omni-md-toolkit</a></span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
+      var ALLOWED_EXTS = [".csv", ".txt", ".md"];
+
+      var currentOutputName = "output.md";
+      var currentMarkdown = "";
+
+      function stripBom(text) {
+        return text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
+      }
+
+      function normalizeNewlines(text) {
+        return stripBom(String(text || "")).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      }
+
+      function getExtension(filename) {
+        var name = String(filename || "");
+        var idx = name.lastIndexOf(".");
+        return idx === -1 ? "" : name.slice(idx).toLowerCase();
+      }
+
+      function getStem(filename) {
+        var base = String(filename || "output").split(/[\\/]/).pop();
+        var idx = base.lastIndexOf(".");
+        var stem = idx > 0 ? base.slice(0, idx) : base;
+        return stem.trim() || "output";
+      }
+
+      // RFC 4180 CSV parser supporting quoted fields, doubled quotes, embedded commas/newlines, CRLF, and ragged rows.
+      function parseCSV(input) {
+        var text = normalizeNewlines(input);
+        var rows = [];
+        var row = [];
+        var field = "";
+        var inQuotes = false;
+        var i = 0;
+        var len = text.length;
+
+        while (i < len) {
+          var ch = text.charAt(i);
+          if (inQuotes) {
+            if (ch === '"') {
+              if (i + 1 < len && text.charAt(i + 1) === '"') {
+                field += '"';
+                i += 2;
+                continue;
+              }
+              inQuotes = false;
+              i += 1;
+              continue;
+            }
+            field += ch;
+            i += 1;
+            continue;
+          }
+
+          if (ch === '"' && field.length === 0) {
+            inQuotes = true;
+            i += 1;
+            continue;
+          }
+          if (ch === ",") {
+            row.push(field);
+            field = "";
+            i += 1;
+            continue;
+          }
+          if (ch === "\n") {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = "";
+            i += 1;
+            continue;
+          }
+          field += ch;
+          i += 1;
+        }
+
+        if (inQuotes || field.length > 0 || row.length > 0) {
+          row.push(field);
+          rows.push(row);
+        }
+
+        // Drop completely empty trailing rows (e.g. final newline)
+        while (rows.length > 0 && rows[rows.length - 1].every(function (c) { return c === ""; })) {
+          rows.pop();
+        }
+        return rows;
+      }
+
+      function escapeTableCell(cell) {
+        return String(cell === null || cell === undefined ? "" : cell)
+          .replace(/\|/g, "\\|")
+          .replace(/\r\n/g, "\n")
+          .replace(/\r/g, "\n")
+          .replace(/\n/g, "<br>")
+          .trim();
+      }
+
+      function csvToMarkdown(input) {
+        var rows = parseCSV(input);
+        if (rows.length === 0) {
+          return "";
+        }
+        var maxCols = rows.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
+        if (maxCols === 0) {
+          return "";
+        }
+
+        var normalized = rows.map(function (r) {
+          var padded = r.slice();
+          while (padded.length < maxCols) {
+            padded.push("");
+          }
+          return padded.map(escapeTableCell);
+        });
+
+        var header = "| " + normalized[0].join(" | ") + " |";
+        var sep = "| " + normalized[0].map(function () { return "---"; }).join(" | ") + " |";
+        var body = normalized.slice(1).map(function (r) {
+          return "| " + r.join(" | ") + " |";
+        });
+        return [header, sep].concat(body).join("\n") + "\n";
+      }
+
+      function txtToMarkdown(input, filename) {
+        var text = normalizeNewlines(input).trim();
+        if (!text) {
+          return "";
+        }
+        var lines = text.split("\n").map(function (ln) {
+          return ln.replace(/[ \t]+$/g, "");
+        });
+        var body = lines.join("\n").replace(/\n{3,}/g, "\n\n");
+        var startsWithH1 = /^#\s+\S/.test(body);
+        if (startsWithH1) {
+          return body + "\n";
+        }
+        return "# " + getStem(filename) + "\n\n" + body + "\n";
+      }
+
+      function mdToMarkdown(input) {
+        var text = normalizeNewlines(input);
+        if (!text.trim()) {
+          return "";
+        }
+        var lines = text.split("\n");
+        var out = [];
+        var inFence = false;
+        var fenceChar = "";
+        var fenceLen = 0;
+        var blankCount = 0;
+
+        for (var i = 0; i < lines.length; i += 1) {
+          var line = lines[i];
+          var fenceMatch = line.match(/^\s{0,3}(`{3,}|~{3,})/);
+          if (fenceMatch) {
+            var marker = fenceMatch[1];
+            if (!inFence) {
+              inFence = true;
+              fenceChar = marker.charAt(0);
+              fenceLen = marker.length;
+            } else if (marker.charAt(0) === fenceChar && marker.length >= fenceLen && /^\s*$/.test(line.slice(fenceMatch[0].length))) {
+              inFence = false;
+            }
+            blankCount = 0;
+            out.push(line);
+            continue;
+          }
+
+          if (inFence) {
+            out.push(line);
+            continue;
+          }
+
+          var trimmed = line.replace(/[ \t]+$/g, "");
+          if (trimmed === "") {
+            blankCount += 1;
+            if (blankCount > 1) {
+              continue;
+            }
+            out.push("");
+          } else {
+            blankCount = 0;
+            out.push(trimmed);
+          }
+        }
+
+        return out.join("\n").replace(/^\n+|\n+$/g, "") + "\n";
+      }
+
+      function convertContent(text, filename) {
+        var ext = getExtension(filename);
+        if (ALLOWED_EXTS.indexOf(ext) === -1) {
+          throw new Error("不支持的文件扩展名：" + (ext || "(无扩展名)") + "。仅支持 .csv、.txt、.md。");
+        }
+        if (!stripBom(String(text || "")).trim()) {
+          throw new Error("文件内容为空或仅包含空白字符，无法生成 Markdown。");
+        }
+        if (ext === ".csv") {
+          return csvToMarkdown(text);
+        }
+        if (ext === ".txt") {
+          return txtToMarkdown(text, filename);
+        }
+        return mdToMarkdown(text);
+      }
+
+      // ---------------- XSS-safe Markdown preview renderer ----------------
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function safeUrl(raw) {
+        var trimmed = raw.trim();
+        if (/^(https?:|mailto:|#)/i.test(trimmed)) {
+          return trimmed;
+        }
+        if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(trimmed)) {
+          return "#";
+        }
+        return trimmed;
+      }
+
+      function renderInline(escaped) {
+        // Restore only intentional <br> produced from multiline CSV cells
+        var out = escaped.replace(/&lt;br&gt;/gi, "<br>");
+        // Inline code spans first using placeholders
+        var codeSpans = [];
+        out = out.replace(/`([^`]+)`/g, function (_, code) {
+          var idx = codeSpans.length;
+          codeSpans.push("<code>" + code + "</code>");
+          return "\u0000CODE" + idx + "\u0000";
+        });
+        out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_, label, url) {
+          var decoded = url.replace(/&amp;/g, "&");
+          return '<a href="' + escapeHtml(safeUrl(decoded)) + '" target="_blank" rel="noopener noreferrer">' + label + "</a>";
+        });
+        out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+        out = out.replace(/\*([^*]+)\*/g, "<em>$1</em>");
+        out = out.replace(/\u0000CODE(\d+)\u0000/g, function (_, i) {
+          return codeSpans[Number(i)];
+        });
+        return out;
+      }
+
+      function splitTableRow(line) {
+        var trimmed = line.trim();
+        if (trimmed.charAt(0) === "|") {
+          trimmed = trimmed.slice(1);
+        }
+        if (trimmed.endsWith("|") && !trimmed.endsWith("\\|")) {
+          trimmed = trimmed.slice(0, -1);
+        }
+        var cells = [];
+        var cur = "";
+        for (var i = 0; i < trimmed.length; i += 1) {
+          var ch = trimmed.charAt(i);
+          if (ch === "\\" && i + 1 < trimmed.length && trimmed.charAt(i + 1) === "|") {
+            cur += "|";
+            i += 1;
+          } else if (ch === "|") {
+            cells.push(cur.trim());
+            cur = "";
+          } else {
+            cur += ch;
+          }
+        }
+        cells.push(cur.trim());
+        return cells;
+      }
+
+      function isTableSeparator(line) {
+        return /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(line);
+      }
+
+      function renderMarkdownSafe(md) {
+        var lines = normalizeNewlines(md).split("\n");
+        var html = [];
+        var i = 0;
+
+        while (i < lines.length) {
+          var line = lines[i];
+
+          if (!line.trim()) {
+            i += 1;
+            continue;
+          }
+
+          // Fenced code block
+          var fm = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
+          if (fm) {
+            var fenceChar = fm[1].charAt(0);
+            var fenceLen = fm[1].length;
+            var codeLines = [];
+            i += 1;
+            while (i < lines.length) {
+              var cm = lines[i].match(/^\s{0,3}(`{3,}|~{3,})\s*$/);
+              if (cm && cm[1].charAt(0) === fenceChar && cm[1].length >= fenceLen) {
+                i += 1;
+                break;
+              }
+              codeLines.push(lines[i]);
+              i += 1;
+            }
+            html.push("<pre><code>" + escapeHtml(codeLines.join("\n")) + "</code></pre>");
+            continue;
+          }
+
+          // Heading
+          var hm = line.match(/^(#{1,6})\s+(.*)$/);
+          if (hm) {
+            var level = hm[1].length;
+            html.push("<h" + level + ">" + renderInline(escapeHtml(hm[2].trim())) + "</h" + level + ">");
+            i += 1;
+            continue;
+          }
+
+          // Horizontal rule
+          if (/^\s*(?:---|\*\*\*|___)\s*$/.test(line)) {
+            html.push("<hr>");
+            i += 1;
+            continue;
+          }
+
+          // Table
+          if (line.indexOf("|") !== -1 && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+            var headerCells = splitTableRow(line);
+            i += 2;
+            var bodyRows = [];
+            while (i < lines.length && lines[i].trim() && lines[i].indexOf("|") !== -1) {
+              bodyRows.push(splitTableRow(lines[i]));
+              i += 1;
+            }
+            var thead = "<thead><tr>" + headerCells.map(function (c) {
+              return "<th>" + renderInline(escapeHtml(c)) + "</th>";
+            }).join("") + "</tr></thead>";
+            var tbody = "<tbody>" + bodyRows.map(function (r) {
+              return "<tr>" + headerCells.map(function (_, colIdx) {
+                return "<td>" + renderInline(escapeHtml(r[colIdx] || "")) + "</td>";
+              }).join("") + "</tr>";
+            }).join("") + "</tbody>";
+            html.push("<table>" + thead + tbody + "</table>");
+            continue;
+          }
+
+          // Blockquote
+          if (/^\s*>\s?/.test(line)) {
+            var qLines = [];
+            while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+              qLines.push(lines[i].replace(/^\s*>\s?/, ""));
+              i += 1;
+            }
+            html.push("<blockquote>" + renderInline(escapeHtml(qLines.join(" "))) + "</blockquote>");
+            continue;
+          }
+
+          // Unordered list
+          if (/^\s*[-*+]\s+/.test(line)) {
+            var ulItems = [];
+            while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+              ulItems.push("<li>" + renderInline(escapeHtml(lines[i].replace(/^\s*[-*+]\s+/, ""))) + "</li>");
+              i += 1;
+            }
+            html.push("<ul>" + ulItems.join("") + "</ul>");
+            continue;
+          }
+
+          // Ordered list
+          if (/^\s*\d+[.)]\s+/.test(line)) {
+            var olItems = [];
+            while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
+              olItems.push("<li>" + renderInline(escapeHtml(lines[i].replace(/^\s*\d+[.)]\s+/, ""))) + "</li>");
+              i += 1;
+            }
+            html.push("<ol>" + olItems.join("") + "</ol>");
+            continue;
+          }
+
+          // Paragraph
+          var pLines = [line];
+          i += 1;
+          while (
+            i < lines.length &&
+            lines[i].trim() &&
+            !/^(#{1,6})\s+/.test(lines[i]) &&
+            !/^\s{0,3}(`{3,}|~{3,})/.test(lines[i]) &&
+            !/^\s*>\s?/.test(lines[i]) &&
+            !/^\s*[-*+]\s+/.test(lines[i]) &&
+            !/^\s*\d+[.)]\s+/.test(lines[i]) &&
+            !(lines[i].indexOf("|") !== -1 && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
+          ) {
+            pLines.push(lines[i]);
+            i += 1;
+          }
+          html.push("<p>" + renderInline(escapeHtml(pLines.join("\n"))).replace(/\n/g, "<br>") + "</p>");
+        }
+
+        return html.join("\n");
+      }
+
+      // Expose pure conversion helpers for offline automated checks (e.g. Node)
+      if (typeof module !== "undefined" && module.exports) {
+        module.exports = {
+          parseCSV: parseCSV,
+          csvToMarkdown: csvToMarkdown,
+          txtToMarkdown: txtToMarkdown,
+          mdToMarkdown: mdToMarkdown,
+          convertContent: convertContent,
+          renderMarkdownSafe: renderMarkdownSafe
+        };
+        return;
+      }
+
+      // ---------------- Browser UI wiring ----------------
+
+      var dropzone = document.getElementById("dropzone");
+      var fileInput = document.getElementById("fileInput");
+      var statusMsg = document.getElementById("statusMsg");
+      var sourceOutput = document.getElementById("sourceOutput");
+      var previewOutput = document.getElementById("previewOutput");
+      var metaInfo = document.getElementById("metaInfo");
+      var copyBtn = document.getElementById("copyBtn");
+      var downloadBtn = document.getElementById("downloadBtn");
+      var panes = document.getElementById("panes");
+      var tabs = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+
+      var SAMPLES = {
+        csv: {
+          name: "rag_inventory.csv",
+          content: "模块,表达式,说明,备注\r\n" +
+            "\"convert\",\"a | b\",\"处理, 转义与换行\",\"第一行\r\n第二行\"\r\n" +
+            "\"rag_ingest\",\"--chunks\",\"输出 JSONL 元数据\"\r\n" +
+            "\"empty_col\",\"\",\"空值测试\",\"OK\"\r\n"
+        },
+        txt: {
+          name: "离线说明.txt",
+          content: "这是一份用于体验本地转换的纯文本样例。\n\n全部处理都在浏览器内存中完成，不会上传任何文件或调用外部接口。\n\n如需转换 Word、Excel、PPT、PDF 或 Kindle 电子书，请使用 Python CLI：omni-md-toolkit convert。"
+        },
+        md: {
+          name: "notes.md",
+          content: "# 项目笔记   \n\n\n\n这段文字包含多余空行与行尾空格。   \n\n## 示例命令\n\n```bash\npython examples/rag_ingest.py --demo --chunks\n```\n\n> 安全预览会转义 <script>alert('xss')<\/script>。\n"
+        }
+      };
+
+      function showMessage(text, isError) {
+        statusMsg.textContent = text;
+        statusMsg.className = "message is-visible " + (isError ? "is-error" : "is-ok");
+      }
+
+      function clearMessage() {
+        statusMsg.textContent = "";
+        statusMsg.className = "message";
+      }
+
+      function setOutput(md, filename) {
+        currentMarkdown = md;
+        currentOutputName = getStem(filename) + ".md";
+        sourceOutput.value = md;
+        previewOutput.innerHTML = renderMarkdownSafe(md);
+        var lineCount = md.replace(/\n$/, "").split("\n").length;
+        metaInfo.textContent = currentOutputName + " · " + md.length + " chars · " + lineCount + " lines";
+        copyBtn.disabled = false;
+        downloadBtn.disabled = false;
+      }
+
+      function resetOutput() {
+        currentMarkdown = "";
+        currentOutputName = "output.md";
+        sourceOutput.value = "";
+        previewOutput.innerHTML = '<p class="preview-empty">请上传文件或点击上方内置样例查看渲染结果。</p>';
+        metaInfo.textContent = "";
+        copyBtn.disabled = true;
+        downloadBtn.disabled = true;
+        fileInput.value = "";
+        clearMessage();
+      }
+
+      function handleText(text, filename, sizeBytes) {
+        if (typeof sizeBytes === "number" && sizeBytes > MAX_FILE_BYTES) {
+          showMessage("文件过大（" + (sizeBytes / 1024 / 1024).toFixed(2) + " MB），离线演示上限为 5 MB。大文档请使用 Python CLI。", true);
+          return;
+        }
+        try {
+          var md = convertContent(text, filename);
+          setOutput(md, filename);
+          showMessage("已本地转换 " + filename + " -> " + currentOutputName + "（未上传任何数据）。", false);
+        } catch (err) {
+          showMessage(err.message || String(err), true);
+        }
+      }
+
+      function handleFile(file) {
+        if (!file) {
+          return;
+        }
+        var ext = getExtension(file.name);
+        if (ALLOWED_EXTS.indexOf(ext) === -1) {
+          showMessage("不支持的文件类型：" + file.name + "（仅支持 .csv、.txt、.md）。DOCX/PPTX/PDF/EPUB 请使用 Python CLI。", true);
+          return;
+        }
+        if (file.size === 0) {
+          showMessage("所选文件为空（0 字节）：" + file.name + "。", true);
+          return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+          showMessage("文件过大（" + (file.size / 1024 / 1024).toFixed(2) + " MB），离线演示上限为 5 MB。大文档请使用 Python CLI。", true);
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          handleText(ev.target.result, file.name, file.size);
+        };
+        reader.onerror = function () {
+          showMessage("读取文件失败：" + file.name, true);
+        };
+        reader.readAsText(file, "utf-8");
+      }
+
+      dropzone.addEventListener("click", function () {
+        fileInput.click();
+      });
+
+      dropzone.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") {
+          ev.preventDefault();
+          fileInput.click();
+        }
+      });
+
+      fileInput.addEventListener("change", function () {
+        if (fileInput.files && fileInput.files[0]) {
+          handleFile(fileInput.files[0]);
+        }
+      });
+
+      ["dragenter", "dragover"].forEach(function (evt) {
+        dropzone.addEventListener(evt, function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          dropzone.classList.add("is-dragover");
+        });
+      });
+
+      ["dragleave", "drop"].forEach(function (evt) {
+        dropzone.addEventListener(evt, function (ev) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          dropzone.classList.remove("is-dragover");
+        });
+      });
+
+      dropzone.addEventListener("drop", function (ev) {
+        var files = ev.dataTransfer && ev.dataTransfer.files;
+        if (files && files[0]) {
+          handleFile(files[0]);
+        }
+      });
+
+      document.getElementById("sampleCsvBtn").addEventListener("click", function () {
+        handleText(SAMPLES.csv.content, SAMPLES.csv.name);
+      });
+      document.getElementById("sampleTxtBtn").addEventListener("click", function () {
+        handleText(SAMPLES.txt.content, SAMPLES.txt.name);
+      });
+      document.getElementById("sampleMdBtn").addEventListener("click", function () {
+        handleText(SAMPLES.md.content, SAMPLES.md.name);
+      });
+      document.getElementById("clearBtn").addEventListener("click", resetOutput);
+
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var mode = tab.getAttribute("data-mode");
+          panes.setAttribute("data-mode", mode);
+          tabs.forEach(function (t) {
+            var active = t === tab;
+            t.classList.toggle("is-active", active);
+            t.setAttribute("aria-selected", active ? "true" : "false");
+          });
+        });
+      });
+
+      copyBtn.addEventListener("click", function () {
+        if (!currentMarkdown) {
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(currentMarkdown).then(function () {
+            showMessage("已复制 Markdown 到剪贴板。", false);
+          }, function () {
+            sourceOutput.select();
+            document.execCommand("copy");
+            showMessage("已复制 Markdown 到剪贴板。", false);
+          });
+        } else {
+          sourceOutput.select();
+          document.execCommand("copy");
+          showMessage("已复制 Markdown 到剪贴板。", false);
+        }
+      });
+
+      downloadBtn.addEventListener("click", function () {
+        if (!currentMarkdown) {
+          return;
+        }
+        var blob = new Blob([currentMarkdown], { type: "text/markdown;charset=utf-8" });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = currentOutputName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+    })();
+  </script>
+</body>
+</html>

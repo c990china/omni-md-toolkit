@@ -99,6 +99,14 @@ omni-md-toolkit convert "扫描件.pdf"     # 第 2 步：重跑即自动合并 
 
 ---
 
+## 在线演示（离线）
+
+打开 [docs/demo.html](docs/demo.html) 即可在浏览器本地体验：拖放或选择 `.txt` / `.md` / `.csv` 文件，
+即时预览转换后的 Markdown 并可下载。全部处理都在浏览器内存中完成，不上传文件、不调用外部接口；
+DOCX / PPTX / PDF / EPUB 等格式请使用 Python CLI。
+
+---
+
 ## RAG 预处理示例
 
 把一个文件夹的文档批量转成 Markdown，并生成 JSONL 元数据清单（源文件、输出文件、标题、字符数、纯文本长度），

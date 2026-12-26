@@ -73,6 +73,13 @@ omni-md-toolkit convert "scan.pdf"     # pass 2: rerun — pages are merged, nor
 
 Finished pages are skipped automatically, so you can resume at any time.
 
+## Offline browser demo
+
+Open [docs/demo.html](docs/demo.html) to try it locally in your browser: drop or pick a
+`.txt` / `.md` / `.csv` file, preview the converted Markdown, and download it. Everything runs
+in browser memory — no uploads and no external API calls. For DOCX / PPTX / PDF / EPUB and
+other formats, use the Python CLI.
+
 ## RAG ingestion example
 
 Convert a folder of documents to Markdown plus a JSONL metadata sidecar (source, output, title,
