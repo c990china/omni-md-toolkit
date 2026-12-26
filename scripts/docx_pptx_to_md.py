@@ -3,6 +3,8 @@
 
 特点：
   - 保留实际换行：块（段落/文本框/图片）之间空一行；段落内文本原样。
+  - PPTX 同一文本框内的各段落（列表项）逐段输出、段间空一行，不合并成一段，
+    避免整理器把相邻列表项粘连（如「要点一要点二」）。
   - 图片内联：从文档抽取到 assets_<stem>/，按出现顺序命名，紧跟所在段落/形状插入。
   - DOCX 标题据样式(Heading/标题)转为 #；表格输出为基础 Markdown 表。
 依赖：python-docx, python-pptx
@@ -162,7 +164,10 @@ def convert_pptx(src, assets, stem):
             elif sh.has_text_frame and sh.text_frame.text.strip():
                 # 本模块契约：块（段落/文本框/图片）之间空一行。缺这一行会让相邻文本框在
                 # Markdown 里被并成同一个段落（单换行不分段），进而被整理器误判标题。
-                out.append(sh.text_frame.text)
+                # 同一文本框内的各段落同理：text_frame.text 只用单换行连接段落，
+                # 整理器会把列表项粘连成一段（如「要点一要点二」），故逐段输出、段间空一行。
+                paras = [p.text.strip() for p in sh.text_frame.paragraphs if p.text.strip()]
+                out.append("\n\n".join(paras))
                 out.append("")
         # 演讲者备注同样是幻灯片内容的一部分，不抽取就等于静默丢稿。
         # 用引用块与正文区分，避免与幻灯片正文混淆。
