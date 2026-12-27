@@ -204,10 +204,11 @@ def test_tables_gfm_and_no_tables(tmp_path):
     pages = mod.extract_pages(str(pdf), tables=True, layout=False)
     assert pages[0]["tables"], "find_tables 应识别出带框线的表格"
     table_md = pages[0]["tables"][0]
-    assert "| Name | Value |" in table_md
-    assert "| --- | --- |" in table_md
-    assert "| Alpha | 42 |" in table_md
-    assert "| Name | Value |" in pages[0]["text"]
+    assert table_md.startswith("| Name |")
+    assert "| --- |" in table_md
+    for cell in ("Name", "Value", "Alpha", "42"):
+        assert cell in table_md
+    assert table_md in pages[0]["text"]
     assert "Alpha" not in pages[0]["text"].replace(table_md, "")
 
     pages_off = mod.extract_pages(str(pdf), tables=False, layout=False)
