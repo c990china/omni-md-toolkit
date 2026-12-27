@@ -211,6 +211,44 @@ docker run --rm -v "${PWD}:/work" omni-md-toolkit doctor
 
 挂载目录需对容器内非 root 用户可写（Linux 下可加 `--user "$(id -u):$(id -g)"`）。
 
+### 本地 HTTP API（serve）
+
+`serve` 用**纯标准库**（`http.server.ThreadingHTTPServer`）把核心工具暴露成 JSON API，方便其它服务或脚本调用：
+
+```bash
+omni-md-toolkit serve --root . --host 127.0.0.1 --port 8000
+omni-md-toolkit serve --port 0              # 自动选端口，实际端口打印到 stderr
+omni-md-toolkit serve --token secret        # 启用 Bearer token 鉴权
+omni-md-toolkit serve --max-body 2097152    # 请求体上限（默认 2MB）
+```
+
+端点（POST 请求体为 JSON）：
+
+| 端点 | 请求 | 响应 |
+| --- | --- | --- |
+| `POST /convert` | `{"path"}` 或 `{"content", "format?"}` | `{"markdown"}` |
+| `POST /lint` | `{"path"}` 或 `{"content"}` | `{"issues": [{"rule","level","line","message"}], "ok"}` |
+| `POST /fix_tables` | `{"path"}` 或 `{"content"}` | `{"markdown"}` |
+| `POST /reorganize` | `{"path"}` 或 `{"content"}` | `{"markdown"}` |
+| `GET /health` | — | `{"status": "ok"}` |
+| `GET /version` | — | `{"name", "version"}` |
+
+```bash
+curl -s http://127.0.0.1:8000/health
+curl -s http://127.0.0.1:8000/version
+curl -s -X POST http://127.0.0.1:8000/convert \
+  -H "Content-Type: application/json" -d '{"path":"docs/a.md"}'
+curl -s -X POST http://127.0.0.1:8000/lint \
+  -H "Content-Type: application/json" -d '{"content":"# 标题\n\n正文。\n"}'
+curl -s -X POST http://127.0.0.1:8000/fix_tables \
+  -H "Content-Type: application/json" -d '{"content":"| A | A |\n| 1 | 1 |\n"}'
+curl -s -X POST http://127.0.0.1:8000/reorganize \
+  -H "Authorization: Bearer secret" -H "Content-Type: application/json" \
+  -d '{"path":"docs/a.md"}'
+```
+
+安全与边界：只允许读取 `--root`（默认当前目录）下的文件，路径穿越（`..` 或越界绝对路径）返回 403；设置 `--token` 后缺少或错误的 `Authorization: Bearer <token>` 返回 401；请求体超过 `--max-body` 返回 413；JSON 解析失败返回 400。错误统一为 `{"error": {"code", "message"}}`。日志只写 stderr（stdout 不输出），`Ctrl+C` 优雅关闭。
+
 ### GitHub Actions 中调用
 
 在 workflow 里安装后直接作为命令行或 python 模块调用：
@@ -365,7 +403,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 185 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 198 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
