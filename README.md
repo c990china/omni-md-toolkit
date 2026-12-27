@@ -124,6 +124,23 @@ python scripts/media_extract.py image "图目录" --alt-file "alt.txt"   # 图�
 python scripts/ad_clean.py "a.md" --ad-image   # 广告水印清理（图片广告由当前模型看图判断）
 ```
 
+### DOCX / PPTX 转 Markdown
+
+```bash
+# DOCX：合并单元格还原 / 脚注尾注 / 超链接 / 图片 alt / 列表层级
+python scripts/docx_pptx_to_md.py docx "report.docx"
+python scripts/docx_pptx_to_md.py docx "report.docx" --with-comments       # 段后附「> 批注：…」
+python scripts/docx_pptx_to_md.py docx "report.docx" --accept-revisions   # 接受修订：保留插入、丢弃删除
+
+# PPTX：幻灯片内表格转 GFM 表格 / 图片 alt / 演讲者备注
+python scripts/docx_pptx_to_md.py pptx "slides.pptx"
+python scripts/docx_pptx_to_md.py pptx "slides.pptx" --slide-range 1-5    # 仅转换第 1–5 页
+python scripts/docx_pptx_to_md.py pptx "slides.pptx" --no-notes           # 不抽取演讲者备注
+```
+
+- DOCX：`gridSpan` 横向合并重复表头列、`vMerge` 纵向续接用空单元格占位；脚注/尾注在正文标 `[^n]` 并在文末追加定义段；超链接输出 `[text](url)`；图片 `docPr descr` 作为 alt；`numPr ilvl` 列表层级缩进；标题级别取自 `Heading N` / `标题 N`。
+- PPTX：标题层级 `#`（文档标题）/ `##`（幻灯片标题），幻灯片内表格输出 GFM 表格，图片 `docPr descr` 作为 alt，演讲者备注输出 `> 备注：…`（默认开启，`--no-notes` 关闭），`--slide-range` 支持 `1-5` 或 `1,3,5-7`。
+
 `标题黑名单.txt` 是**用户可维护的例外清单**：整理器靠启发式猜标题，总有几句正文短句被误升成标题——把它们登记进去，下次重跑就不再误判（比每次手工改产物更彻底）。
 
 ---
@@ -226,7 +243,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 84 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
