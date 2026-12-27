@@ -53,6 +53,26 @@ Word / Excel / PPT / PDF（文本型 + 扫描型）/ 图片 / 网页 / 邮件 / 
 | `.srt` / `.vtt` 字幕 | `subtitle_to_md` | 带时间戳清单，或 `--merge-gap 1.5` 合并成段落；`subtitle_to_md <in.srt\|vtt> [-o out.md] [--merge-gap 1.5]` |
 | `.ipynb` Notebook | `ipynb_to_md` | markdown cell 原样 + 代码块；`--with-outputs` 保留纯文本输出，`--extract-images DIR` 图片落盘；`ipynb_to_md <in.ipynb> [-o out.md] [--with-outputs]` |
 | `.json` / `.xml` / `.yaml` | `structured_to_md` | 对象转键值/标题树，对象数组转 GFM 表格；`structured_to_md <in.json\|xml\|yaml> [-o out.md]` |
+| `.adoc` AsciiDoc | `adoc_to_md` | 标题/列表/代码块/链接图片/表格/引用/行内格式；默认写到 stdout，`-o` 写文件，`--json` 输出 `{markdown, meta}` |
+| `.org` Org-mode | `org_to_md` | 标题/列表/代码块/链接图片/表格/元数据 YAML frontmatter（`--no-frontmatter` 可关） |
+
+### AsciiDoc / Org 转 Markdown
+
+新增纯标准库转换器 `adoc_to_md` 与 `org_to_md`，既可直接跑独立脚本，也可通过 `omni-md-toolkit` 子命令调用：
+
+```bash
+# AsciiDoc → Markdown（默认输出到 stdout；-o 写文件；--json 机器可读）
+python scripts/adoc_to_md.py "文档.adoc" -o "文档.md"
+omni-md-toolkit adoc_to_md "文档.adoc" --json
+
+# Org-mode → Markdown（默认把 #+TITLE/#+AUTHOR/#+DATE 转成 YAML frontmatter）
+python scripts/org_to_md.py "笔记.org" -o "笔记.md"
+omni-md-toolkit org_to_md "笔记.org" --no-frontmatter
+```
+
+- **AsciiDoc**：`= / == / ===` 标题、段落、`*`/`**`/`.` 列表、`[source,python]` + `----` 代码块、`url[text]` 链接、`image::path[alt]` 图片、`|===` 表格转 GFM、`____` 引用、粗体/斜体/行内代码/字面 `+x+`；跳过 `:toc:` 等属性行与 `//` 注释。
+- **Org-mode**：`* / ** / ***` 标题（最多 6 级）、`-`/`+`/`1.` 列表、`#+BEGIN_SRC … #+END_SRC` 代码块、`[[link][desc]]` 链接与 `[[file:img.png]]` 图片、Org 表格转 GFM、粗体/斜体/`~x~`/`=x=` 行内格式、`#+BEGIN_QUOTE` / `#+BEGIN_EXAMPLE`。
+- **边界**：空文件返回空内容（退出码 0）；畸形/未闭合代码块或引用块按到文件末尾容错输出；嵌套列表保留层级；UTF-8 读取失败时回退 GBK。
 
 ---
 
@@ -389,8 +409,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 199 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
-pytest                       # 91 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 216 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、AsciiDoc/Org 转换、RAG 分块、本地检索与各工具单测
 ruff check src scripts tests
 ```
 
