@@ -244,6 +244,23 @@ python scripts/search_md.py --dir "语料目录" -r "关键词" --files         
 - 自动跳过二进制文件与超过 `--max-file`（默认 5MB）的大文件；UTF-8 解码容错。
 - 无命中退出码 0 并打印「未找到」；目录不存在 / 正则无效退出码 1 并给出清晰报错。
 - 也注册为子命令：`omni-md-toolkit search_md --dir "语料目录" -r "关键词"`。
+## 语料统计（corpus_stats）
+
+给一个 Markdown 语料目录做总览统计，帮助判断语料规模与质量、指导分块参数（纯标准库、只读扫描，绝不修改文件）：
+
+```bash
+python scripts/corpus_stats.py --dir ./docs                     # 人类可读总览表
+python scripts/corpus_stats.py --dir ./docs --recursive --json  # 递归子目录 + 结构化 JSON
+python scripts/corpus_stats.py a.md b.md --lang                 # 文件列表 + 中英文占比
+python scripts/corpus_stats.py --dir ./docs --csv stats.csv     # 导出逐文件明细 CSV
+python scripts/corpus_stats.py --dir ./docs --chunk-preview --chunk-max-chars 1200
+```
+
+统计内容：文件数、总字符 / 总行数、平均 / 中位 / 最大单文件字符；标题层级（h1 / h2 / h3 及 h4-h6）、代码围栏、GFM 表格块、图片引用、链接数；空文件、超长单文件（`--max-chars`，默认 200000）、疑似半成品（缺尾换行 / 末尾孤标题）；`--lang` 输出中文 / 英文占比与语言猜测。非 `.md` / `.markdown` 文件默认忽略（`--all` 才计入），空目录也能正常返回。
+
+`--chunk-preview` 在发现分块内核（如 `scripts/chunking.py`）时对抽样文件试分块，报告平均块字符 / 估算 token 与 oversize 块数；内核不存在时优雅降级并说明原因。
+
+安装包后同样可用 `omni-md-toolkit corpus_stats --dir ./docs`。
 
 ---
 
@@ -389,8 +406,8 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 199 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
-pytest                       # 91 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 208 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+
 ruff check src scripts tests
 ```
 
