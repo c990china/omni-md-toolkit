@@ -118,6 +118,9 @@ python examples/rag_ingest.py --demo --chunks --max-chars 1200          # also e
 python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks  # convert a folder
 ```
 
+See [examples/README.md](examples/README.md) for the full examples index (including LangChain / LlamaIndex / Haystack examples).
+Those three framework examples are **mock / not connected to the real framework** data-shape demos and are not validated against the real frameworks.
+
 ## Contributing
 
 Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (77 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
