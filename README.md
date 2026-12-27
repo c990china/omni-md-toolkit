@@ -283,6 +283,30 @@ omni-md-toolkit merge a.md b.md --toc --title "合集" -o merged.md
 - `split`：按指定标题级别拆分，文件名取标题 slug；围栏代码块与表格里的 `#` 不会误切；已存在文件默认不覆盖。
 - `merge`：按给定顺序拼接多个文件，块间空行分隔；`--toc` 复用目录逻辑，`--title` 生成 `# 标题` 与说明行。
 - 输入文件不存在、为空或解析失败时输出中文错误并以退出码 `1` 结束。
+## 表格与元数据
+
+把 Markdown 里的 GFM 表格抽成结构化数据、把文档元数据抽出来，供 RAG 引用与二次加工（纯标准库，无需额外依赖）：
+
+```bash
+# 表格抽取：默认 JSON（每表含 index / headers / align / rows）
+python scripts/table_extract.py "a.md" --json
+python scripts/table_extract.py "a.md" --json -o tables.json
+python scripts/table_extract.py "a.md" --index 2 --min-rows 3    # 只抽第 2 个表，过滤过短表
+
+# 表格转 CSV：多表每表一个 CSV（-o 为目录），--merge 合并到同一文件
+python scripts/table_extract.py "a.md" --csv -o ./csvs
+python scripts/table_extract.py "a.md" --csv --merge -o all.csv
+
+# 文档元数据：标题 / 作者 / 日期 / 关键词 / 语言（中文占比）
+python scripts/meta_extract.py "a.md"                 # 预览键值摘要
+python scripts/meta_extract.py "a.md" --frontmatter   # 输出 YAML frontmatter
+python scripts/meta_extract.py "a.md" --json          # 输出 JSON
+python scripts/meta_extract.py "a.md" --apply         # 把 frontmatter 写回文件头（重复执行不叠加）
+```
+
+- 表格抽取忽略围栏代码块里的伪表格，正确处理单元格内转义管道 `\|` 与对齐行 `:---:`；`--index` 为 1 起始。
+- 元数据启发式口径：标题取首个 H1（跳过代码围栏），否则用文件名主干；作者/日期支持已有 frontmatter 与正文常见模式（日期统一为 `YYYY-MM-DD`，文件名日期也会识别）；关键词取标题分词 + 正文高频词 Top-K；语言按中文字符占比判定（`zh` / `en` / `unknown`）。
+- 子命令等价写法：`omni-md-toolkit table_extract …` 与 `omni-md-toolkit meta_extract …`。
 
 ---
 
@@ -490,7 +514,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 266 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 285 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
