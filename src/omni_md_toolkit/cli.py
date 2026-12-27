@@ -17,6 +17,7 @@ from . import __version__
 COMMANDS = {
     "convert": "单文件统一入口：任意格式 → 同名 .md（转换 → 自整理 → 清理 → 门禁）",
     "pipeline": "目录级批量流水线（转换 → 自整理 → 清理 → 门禁 → 汇总报告）",
+    "watch": "目录监听增量转换：源文件增改删自动重转（sha256 清单，--once 可脚本化）",
     "md_reorganizer": "版式自整理内核：断行、标题层级、表格保护与修补（幂等）",
     "md_lint": "质量门禁：34 条规则的只读体检，E/W/I 三级（--json 机器可读）",
     "fix_tables": "Markdown 表格事后修复（默认只预览，--apply 才写盘）",
@@ -36,6 +37,16 @@ COMMANDS = {
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
+
+# 子命令名与脚本文件名不一致时的映射（scripts/watch_md.py 对应子命令 watch）
+SCRIPT_NAMES = {
+    "watch": "watch_md",
+}
+
+
+def script_name(command):
+    """子命令名 → scripts/ 下的脚本文件名（不含 .py）。"""
+    return SCRIPT_NAMES.get(command, command)
 
 
 def scripts_dir() -> Path:
@@ -108,7 +119,7 @@ def main(argv=None):
         return 0
 
     try:
-        script = scripts_dir() / (ns.command + ".py")
+        script = scripts_dir() / (script_name(ns.command) + ".py")
     except FileNotFoundError as exc:
         sys.stderr.write(f"[错误] {exc}\n")
         return 1

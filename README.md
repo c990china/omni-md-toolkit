@@ -145,6 +145,23 @@ base64 data URI，导出单个 HTML 即可分发；输入不存在、空文件�
 
 `标题黑名单.txt` 是**用户可维护的例外清单**：整理器靠启发式猜标题，总有几句正文短句被误升成标题——把它们登记进去，下次重跑就不再误判（比每次手工改产物更彻底）。
 
+### 监听目录增量转换（watch）
+
+盯住一个源目录（递归），源文件新增 / 变更 / 删除时自动重跑转换，适合「文档一改就重新生成 Markdown 语料」：
+
+```bash
+python scripts/watch_md.py --in docs_src --out docs_md                 # 每 5 秒轮询
+python scripts/watch_md.py --in docs_src --out docs_md --interval 3   # 自定义轮询秒数
+python scripts/watch_md.py --in docs_src --out docs_md --once --json  # 只扫一轮，CI / 脚本可用
+python scripts/watch_md.py --in docs_src --out docs_md --only .md,.docx --dry-run
+omni-md-toolkit watch --in docs_src --out docs_md --once
+```
+
+- 增量判据是输出目录下的 sha256 清单 `.omni-watch-manifest.json`：内容未变跳过，变更才重跑。
+- `.md` 直接复制并规范化（去 BOM、统一 LF、补尾部换行）；`.docx/.pptx/.pdf` 复用现有 `convert`，单个文件失败计入 `errors` 不中断整轮，下一轮自动重试。
+- 源文件删除时同步删除对应输出（`--keep-deleted` 可保留）；`--dry-run` 只报告将做什么，不写任何文件。
+- `--json` 每轮输出 `{added, changed, removed, skipped, errors}`；默认打印一行摘要；Ctrl+C 优雅退出并写回清单。
+
 ---
 
 ## 开发体验与分发
@@ -325,7 +342,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 147 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
+pytest                       # 154 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块、watch 增量转换与各工具单测
 ruff check src scripts tests
 ```
 
