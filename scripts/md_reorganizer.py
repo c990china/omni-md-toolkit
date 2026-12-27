@@ -280,7 +280,8 @@ RE_HEAD_DETECT = re.compile(r'^(\d+(?:\.\d+)*)\.?\s')
 RE_TOC_FILLER = re.compile(r'[\.．。｡]{3,}\s*\d+\s*$')
 RE_UNIT = re.compile(r'^\d+(?:\.\d+)*\s*(?:[米厘米毫米千米公里kcmMm²m³吨千克公斤克kgtg台个件项张页套倍层条人次元年月日%％°]+)$')
 
-RE_FENCE = re.compile(r'^\s{0,3}(`{3,}|~{3,})')
+# 允许任意缩进：列表项或嵌套块里的围栏代码块常带 4+ 空格缩进，同样要整体保护。
+RE_FENCE = re.compile(r'^\s*(`{3,}|~{3,})')
 
 
 def _update_fence_state(line, fence):
@@ -347,33 +348,33 @@ def normalize_numbered_headings(md_text):
     is_list_item = [False] * len(lines)
     fence = None
     single_depth_idx = []
+
+    def flush_single_block():
+        nonlocal single_depth_idx
+        if len(single_depth_idx) >= 2:
+            for k in single_depth_idx:
+                is_list_item[k] = True
+        single_depth_idx = []
+
     for idx, line in enumerate(lines):
         is_fenced, fence = _update_fence_state(line, fence)
         if is_fenced:
-            if len(single_depth_idx) >= 2:
-                for k in single_depth_idx:
-                    is_list_item[k] = True
-            single_depth_idx = []
+            flush_single_block()
             continue
         s = line.strip()
         if not s:
-            if len(single_depth_idx) >= 2:
-                for k in single_depth_idx:
-                    is_list_item[k] = True
-            single_depth_idx = []
+            # 空行不打断列表：宽松列表（loose list）项之间允许空行。
             continue
         m_list = (not s.startswith('#')) and RE_HEAD_DETECT.match(s)
         if (m_list and len(m_list.group(1).split('.')) == 1
                 and not RE_TOC_FILLER.search(s) and not RE_UNIT.match(s)):
             single_depth_idx.append(idx)
+        elif line[:1] in (' ', '\t'):
+            # 缩进续行属于当前列表项，不打断计数。
+            continue
         else:
-            if len(single_depth_idx) >= 2:
-                for k in single_depth_idx:
-                    is_list_item[k] = True
-            single_depth_idx = []
-    if len(single_depth_idx) >= 2:
-        for k in single_depth_idx:
-            is_list_item[k] = True
+            flush_single_block()
+    flush_single_block()
 
     out = []
     fence = None
@@ -521,6 +522,13 @@ def reorganize(md_text, dedup=True, preserve_blanks=True):
             prev_blank = False
             continue
 
+        # 缩进行是列表/引用块的续行或子内容，不能按短行启发式误升为标题。
+        indent = line[:len(line) - len(line.lstrip())]
+        if indent and not stripped.startswith('#'):
+            output_lines.append(indent + cleaned)
+            prev_blank = False
+            continue
+
         level, heading_text = classify_section(cleaned)
         prev_blank = False
 
@@ -623,6 +631,7 @@ def format_project_md(md_text):
     3) 同一列表内部的空行（上下均为列表项的空行）直接删除，避免编号因空行“重头”。
     注意：遇到非空非列表行（标题、正文段等）编号重新从 1 开始。
     """
+    md_text, fenced_blocks = _stash_fenced_blocks(md_text)
     raw_lines = md_text.split('\n')
     # 1) 先去掉行首 > 块引用标记
     stripped = [re.sub(r'^\s*>\s*', '', ln) for ln in raw_lines]
@@ -641,18 +650,21 @@ def format_project_md(md_text):
     counter = 0
     prev_bullet = False
     for line in merged:
-        if re.match(r'^\s*-\s+', line):
+        bullet_m = re.match(r'^(\s*)-\s+(.*)$', line)
+        if bullet_m:
             if not prev_bullet:
                 counter = 1
             else:
                 counter += 1
-            text_body = re.sub(r'^\s*-\s+', '', line)
-            out.append(str(counter) + '）' + text_body)
+            out.append(bullet_m.group(1) + str(counter) + '）' + bullet_m.group(2))
             prev_bullet = True
         else:
             out.append(line)
             prev_bullet = False
-    return '\n'.join(out)
+    text = '\n'.join(out)
+    if fenced_blocks:
+        text = _restore_fenced_blocks(text, fenced_blocks)
+    return text
 
 
 # ========== 主程序 ==========
@@ -1111,28 +1123,16 @@ def fix_runon_paragraphs(md_text):
         '电力规划设计总院',
         '石油和化学工业规划院',
     }
-    fence_re = re.compile(r'^\s{0,3}(`{3,}|~{3,})')
     list_item_re = re.compile(r'^(?:[-*+]|\d+[.)])\s+')
-    in_fence = False
-    fence_char = ''
-    fence_len = 0
+    fence = None
     i = 0
     while i < len(lines):
         line = lines[i]
         s = line.strip()
         # [Bug修复 2026-12-26] 围栏代码块内（含起始/结束围栏）逐行原样保留，绝不与相邻行拼接
         # （此前 ```bash 会与首行代码粘连成 ```bashpython ...）。
-        fm = fence_re.match(line)
-        if in_fence:
-            out.append(line)
-            if fm and fm.group(1)[0] == fence_char and len(fm.group(1)) >= fence_len and not line[fm.end():].strip():
-                in_fence = False
-            i += 1
-            continue
-        if fm:
-            in_fence = True
-            fence_char = fm.group(1)[0]
-            fence_len = len(fm.group(1))
+        is_fenced, fence = _update_fence_state(line, fence)
+        if is_fenced:
             out.append(line)
             i += 1
             continue
@@ -1241,6 +1241,7 @@ def split_inline_layout_markers(md_text):
     for line in md_text.split('\n'):
         if re.fullmatch(r'\s*[①②③④⑤⑥⑦⑧⑨⑩]+\s*', line):
             continue
+        indent = line[:len(line) - len(line.lstrip())]
         value = line.strip()
         if value:
             value = re.sub(r'(?<!^)(?=图(?:\d+|我国|全球))', '\n', value)
@@ -1263,7 +1264,9 @@ def split_inline_layout_markers(md_text):
             value = re.sub(r'(?<=[一-鿿0-9])[①②③④⑤⑥⑦⑧⑨⑩](?=[一-鿿])', '', value)
             value = re.sub(r'^[①②③④⑤⑥⑦⑧⑨⑩](?=[关再色])', '', value)
             value = re.sub(r'\n+', '\n', value).strip()
-            lines.extend(value.split('\n'))
+            parts = value.split('\n')
+            lines.append(indent + parts[0])
+            lines.extend(parts[1:])
         else:
             lines.append(line)
     return re.sub(r'\n{3,}', '\n\n', '\n'.join(lines))
@@ -1507,7 +1510,7 @@ def normalize_blank_lines(md_text):
 
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser(description="Markdown 整理（PDF/OCR 后处理）")
     ap.add_argument("input", help="输入 Markdown 文件（原始 PDF 转出稿）")
     ap.add_argument("--output", "-o", default=None,
@@ -1515,43 +1518,72 @@ def main():
     ap.add_argument("--no-dedup", action="store_true", help="关闭章节去重")
     ap.add_argument("--proj-md", action="store_true",
                     help="套用项目 Markdown 规范：去行首 > 块引用、'- '列表转 1）2）3）4）全角编号、列表内空行合并防重头")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     in_path = os.path.abspath(args.input)
     if not os.path.exists(in_path):
-        print(f"[错误] 文件不存在: {in_path}")
+        sys.stderr.write(f"[错误] 文件不存在: {in_path}\n")
+        return 1
+    if not os.path.isfile(in_path):
+        sys.stderr.write(f"[错误] 输入路径不是文件: {in_path}\n")
         return 1
 
     if args.output:
         out_path = os.path.abspath(args.output)
+        if os.path.isdir(out_path):
+            sys.stderr.write(f"[错误] 输出路径是目录: {out_path}\n")
+            return 1
     else:
         # 默认**原地更新**：整理后的产物就是与源文件同名的那个 .md，
         # 不再另存 `<基名>_整理.md`（避免同一份内容出现两个文件名）。
         out_path = in_path
 
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    try:
+        os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
+    except OSError as e:
+        sys.stderr.write(f"[错误] 无法创建输出目录: {e}\n")
+        return 1
 
     print(f"[Step 2] 读取: {in_path}", flush=True)
-    with open(in_path, "r", encoding="utf-8") as f:
-        text = f.read()
+    try:
+        with open(in_path, "r", encoding="utf-8-sig") as f:
+            text = f.read()
+    except UnicodeDecodeError as e:
+        sys.stderr.write(f"[错误] 输入文件不是合法的 UTF-8 编码: {in_path} ({e})\n")
+        return 1
+    except OSError as e:
+        sys.stderr.write(f"[错误] 无法读取输入文件: {in_path} ({e})\n")
+        return 1
+
+    if not text.strip():
+        sys.stderr.write(f"[错误] 输入文件为空或仅含空白字符，未做任何修改: {in_path}\n")
+        return 1
 
     original_text = text
     orig_len = len(text)
     print(f"  字符数: {orig_len:,}", flush=True)
 
-    # 全部整理步骤统一走 full_reorganize()，与 convert.py 单文件路径共用同一实现
-    text = full_reorganize(text, dedup=not args.no_dedup, verbose=True)
+    try:
+        # 全部整理步骤统一走 full_reorganize()，与 convert.py 单文件路径共用同一实现
+        text = full_reorganize(text, dedup=not args.no_dedup, verbose=True)
 
-    # Step 2e: 套用项目 Markdown 规范（可选开关 --proj-md）
-    if args.proj_md:
-        print("  套用项目 Markdown 规范（去行首 > / '- '列表转 1）编号）...", flush=True)
-        text = format_project_md(text)
+        # Step 2e: 套用项目 Markdown 规范（可选开关 --proj-md）
+        if args.proj_md:
+            print("  套用项目 Markdown 规范（去行首 > / '- '列表转 1）编号）...", flush=True)
+            text = format_project_md(text)
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write(f"[错误] 整理失败: {type(e).__name__}: {e}\n")
+        return 1
 
     if out_path == in_path and text == original_text:
         print("\n[完成] 内容无变化，未重写原文件。", flush=True)
     else:
-        with open(out_path, "w", encoding="utf-8") as f:
-            f.write(text)
+        try:
+            with open(out_path, "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError as e:
+            sys.stderr.write(f"[错误] 无法写入输出文件: {out_path} ({e})\n")
+            return 1
 
     print(f"\n[完成]", flush=True)
     print(f"   输出: {out_path}", flush=True)

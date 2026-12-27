@@ -201,6 +201,55 @@ def test_clean_line_preserves_multiple_image_paths_with_parentheses():
     assert mr.clean_line(src) == src
 
 
+def test_full_reorganize_preserves_loose_and_continuation_numbered_lists():
+    """回归：空行分隔的宽松有序列表、带缩进续行的有序列表都不得被误升为 ## 标题。"""
+    mr = load_script("md_reorganizer")
+    loose = "# 步骤\n\n1. 甲\n\n2. 乙\n\n3. 丙\n"
+    out = mr.full_reorganize(loose)
+    assert out == "# 步骤\n\n1. 甲\n\n2. 乙\n\n3. 丙\n"
+
+    cont = "# 步骤\n\n1. 甲\n   续行说明\n2. 乙\n"
+    out2 = mr.full_reorganize(cont)
+    assert "1. 甲\n   续行说明\n2. 乙" in out2
+    assert "## 1." not in out2 and "## 2." not in out2
+
+
+def test_full_reorganize_preserves_nested_list_indent_and_indented_fence():
+    """回归：嵌套列表缩进与 4 空格缩进的围栏代码块都必须逐行保留。"""
+    mr = load_script("md_reorganizer")
+    nested = "# 层级\n\n- a\n  - b\n    - c\n"
+    assert mr.full_reorganize(nested) == nested
+
+    indented_fence = (
+        "# 缩进围栏\n\n"
+        "    ```python\n"
+        "    # 代码内注释,不动.\n"
+        "    ```\n\n"
+        "外面的中文,标点.\n"
+    )
+    out = mr.full_reorganize(indented_fence)
+    assert "    ```python\n    # 代码内注释,不动.\n    ```" in out
+    assert "外面的中文，标点。" in out
+
+
+def test_format_project_md_preserves_fenced_code_lists():
+    """回归：--proj-md 的列表转编号/去 > 规则不得改写围栏代码块内部。"""
+    mr = load_script("md_reorganizer")
+    src = (
+        "# 项目\n\n"
+        "```bash\n"
+        "- not a bullet\n"
+        "> not a quote\n"
+        "```\n\n"
+        "- 条目一\n"
+        "  - 子条目\n"
+    )
+    out = mr.format_project_md(src)
+    assert "```bash\n- not a bullet\n> not a quote\n```" in out
+    assert "1）条目一" in out
+    assert "  2）子条目" in out
+
+
 # ---------------------------------------------------------------- md_lint
 
 def _lint_json(md_path, monkeypatch, capsys, *extra):

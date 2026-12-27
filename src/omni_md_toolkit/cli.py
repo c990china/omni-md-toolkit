@@ -105,9 +105,43 @@ def main(argv=None):
             print(f"{name:<{width}}  {desc}")
         return 0
 
-    script = scripts_dir() / (ns.command + ".py")
+    try:
+        script = scripts_dir() / (ns.command + ".py")
+    except FileNotFoundError as exc:
+        sys.stderr.write(f"[错误] {exc}\n")
+        return 1
+    if not script.is_file():
+        sys.stderr.write(f"[错误] 子命令脚本不存在：{script}\n")
+        return 1
+
+    saved_argv = sys.argv
     sys.argv = [str(script), *ns.args]
-    runpy.run_path(str(script), run_name="__main__")
+    try:
+        runpy.run_path(str(script), run_name="__main__")
+    except SystemExit as exc:
+        code = exc.code
+        if code is None:
+            return 0
+        if isinstance(code, int):
+            return code
+        sys.stderr.write(f"[错误] {ns.command}: {code}\n")
+        return 1
+    except KeyboardInterrupt:
+        sys.stderr.write("\n[已中断]\n")
+        return 130
+    except BrokenPipeError:
+        return 1
+    except UnicodeError as exc:
+        sys.stderr.write(f"[错误] {ns.command} 编码错误：{exc}\n")
+        return 1
+    except OSError as exc:
+        sys.stderr.write(f"[错误] {ns.command} 执行失败：{exc}\n")
+        return 1
+    except Exception as exc:  # noqa: BLE001
+        sys.stderr.write(f"[错误] {ns.command} 异常终止：{type(exc).__name__}: {exc}\n")
+        return 1
+    finally:
+        sys.argv = saved_argv
     return 0
 
 

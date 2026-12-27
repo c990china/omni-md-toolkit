@@ -253,51 +253,74 @@ def main():
 
     # ---- 路线①之落地：按清单删除广告图 ----
     if a.ad_apply:
-        ad_paths = [l.strip() for l in io.open(a.ad_apply, encoding="utf-8-sig")
-                    if l.strip() and not l.strip().startswith("#")]
+        try:
+            ad_paths = [l.strip() for l in io.open(a.ad_apply, encoding="utf-8-sig")
+                        if l.strip() and not l.strip().startswith("#")]
+        except (OSError, UnicodeError) as e:
+            sys.stderr.write("[错误] 无法读取清单文件: %s (%s)\n" % (a.ad_apply, e))
+            return 1
         n_all = 0
+        failed = 0
         for md_path in targets:
-            text = io.open(md_path, encoding="utf-8-sig").read()
-            base_dir = os.path.dirname(os.path.abspath(md_path))
-            text, k = apply_ad_list(text, base_dir, ad_paths, dry_run=a.dry_run)
-            n_all += k
-            if not a.dry_run:
-                io.open(md_path, "w", encoding="utf-8", newline="").write(text)
+            try:
+                text = io.open(md_path, encoding="utf-8-sig").read()
+                base_dir = os.path.dirname(os.path.abspath(md_path))
+                text, k = apply_ad_list(text, base_dir, ad_paths, dry_run=a.dry_run)
+                n_all += k
+                if not a.dry_run:
+                    io.open(md_path, "w", encoding="utf-8", newline="").write(text)
+            except (OSError, UnicodeError) as e:
+                failed += 1
+                sys.stderr.write("[错误] %s 处理失败: %s\n" % (md_path, e))
         sys.stderr.write("[广告] 清单 %d 条，实际删除 %d 张图。%s\n"
                          % (len(ad_paths), n_all, "（dry-run 未写入）" if a.dry_run else ""))
-        return 0
+        return 1 if failed else 0
 
     kws = [k.strip() for k in a.keywords.split(",") if k.strip()] if a.keywords else list(DEFAULT_KW)
 
     # ---- 输出候选清单 + 作业单（rc=2，待当前模型接手）----
     # 本技能不做 OCR、不调网关：图片广告一律由具备视觉能力的模型看图判断。
     if a.ad_image and not a.mock:
+        failed = 0
         for md_path in targets:
-            base_dir = os.path.dirname(os.path.abspath(md_path))
-            text = io.open(md_path, encoding="utf-8-sig").read()
-            refs = list_images(text, base_dir)
-            if not refs:
-                sys.stderr.write("[广告] %s：无图片引用，跳过。\n" % os.path.basename(md_path))
-                continue
-            cp = write_candidates(base_dir, refs)
-            sys.stderr.write(ad_handoff_text(refs, base_dir, md_path) + "\n")
-            sys.stderr.write("[广告] 候选清单已写: %s\n" % cp)
-        return 2
+            try:
+                base_dir = os.path.dirname(os.path.abspath(md_path))
+                text = io.open(md_path, encoding="utf-8-sig").read()
+                refs = list_images(text, base_dir)
+                if not refs:
+                    sys.stderr.write("[广告] %s：无图片引用，跳过。\n" % os.path.basename(md_path))
+                    continue
+                cp = write_candidates(base_dir, refs)
+                sys.stderr.write(ad_handoff_text(refs, base_dir, md_path) + "\n")
+                sys.stderr.write("[广告] 候选清单已写: %s\n" % cp)
+            except (OSError, UnicodeError) as e:
+                failed += 1
+                sys.stderr.write("[错误] %s 处理失败: %s\n" % (md_path, e))
+        return 1 if failed else 2
     total_txt, total_img = 0, 0
+    failed = 0
     for md_path in targets:
         sys.stderr.write("========== %s ==========\n" % md_path)
-        with io.open(md_path, encoding="utf-8") as f:
-            text = f.read()
-        text, n_txt = clean_text(text, kws)
-        total_txt += n_txt
-        if a.ad_image:
-            base_dir = os.path.dirname(os.path.abspath(md_path))
-            text, n_img = clean_image(text, base_dir, dry_run=a.dry_run, mock=a.mock)
-            total_img += n_img
-        if not a.dry_run:
-            with io.open(md_path, "w", encoding="utf-8") as f:
-                f.write(text)
+        try:
+            with io.open(md_path, encoding="utf-8") as f:
+                text = f.read()
+            text, n_txt = clean_text(text, kws)
+            total_txt += n_txt
+            if a.ad_image:
+                base_dir = os.path.dirname(os.path.abspath(md_path))
+                text, n_img = clean_image(text, base_dir, dry_run=a.dry_run, mock=a.mock)
+                total_img += n_img
+            if not a.dry_run:
+                with io.open(md_path, "w", encoding="utf-8") as f:
+                    f.write(text)
+        except (OSError, UnicodeError) as e:
+            failed += 1
+            sys.stderr.write("[错误] %s 处理失败: %s\n" % (md_path, e))
     sys.stderr.write("[汇总] 删除文字广告 %d 行，图片广告 %d 张\n" % (total_txt, total_img))
+    if failed:
+        sys.stderr.write("[错误] %d 个文件处理失败。\n" % failed)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

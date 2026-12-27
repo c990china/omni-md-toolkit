@@ -135,3 +135,83 @@ def test_script_stderr_is_not_escaped_under_non_utf8_console(tmp_path):
     r = run_cli("md_lint", str(tmp_path / "missing.md"), io_encoding="cp1252")
     assert r.returncode == 3
     assert "未找到任何 .md" in r.err and "\\u" not in r.err
+
+
+# ---------------------------------------------------------------- CLI 边界与干净报错
+
+def test_md_reorganizer_missing_and_directory_input_clean_error(tmp_path):
+    r = run_cli("md_reorganizer", str(tmp_path / "missing.md"))
+    assert r.returncode == 1
+    assert "文件不存在" in r.err and "Traceback" not in r.err
+
+    d = tmp_path / "subdir"
+    d.mkdir()
+    r = run_cli("md_reorganizer", str(d))
+    assert r.returncode == 1
+    assert "不是文件" in r.err and "Traceback" not in r.err
+
+
+def test_md_reorganizer_invalid_utf8_clean_error(tmp_path):
+    bad = tmp_path / "bad.md"
+    payload = b"\xff\xfe\x00broken"
+    bad.write_bytes(payload)
+    r = run_cli("md_reorganizer", str(bad))
+    assert r.returncode == 1
+    assert "UTF-8" in r.err and "Traceback" not in r.err
+    assert bad.read_bytes() == payload
+
+
+def test_md_reorganizer_empty_input_clean_error(tmp_path):
+    empty = tmp_path / "empty.md"
+    empty.write_text("", encoding="utf-8")
+    r = run_cli("md_reorganizer", str(empty))
+    assert r.returncode == 1
+    assert "为空" in r.err and "Traceback" not in r.err
+    assert empty.read_text(encoding="utf-8") == ""
+
+
+def test_md_reorganizer_output_dir_and_bad_flag_clean_error(tmp_path):
+    md = tmp_path / "a.md"
+    md.write_text("# 标题\n\n正文。\n", encoding="utf-8")
+    r = run_cli("md_reorganizer", str(md), "-o", str(tmp_path))
+    assert r.returncode == 1
+    assert "输出路径是目录" in r.err and "Traceback" not in r.err
+
+    r = run_cli("md_reorganizer", str(md), "--no-such-flag")
+    assert r.returncode == 2
+    assert "unrecognized arguments" in r.err and "Traceback" not in r.err
+
+
+def test_convert_missing_input_clean_error_exits_2(tmp_path):
+    r = run_cli("convert", str(tmp_path / "missing.docx"))
+    assert r.returncode == 2
+    assert "源文件不存在" in r.err and "Traceback" not in r.err
+
+
+def test_fix_tables_invalid_encoding_returns_nonzero_without_traceback(tmp_path):
+    bad = tmp_path / "bad.md"
+    bad.write_bytes(b"\xff\xfe\x00broken")
+    r = run_cli("fix_tables", str(bad))
+    assert r.returncode == 1
+    assert "UnicodeDecodeError" in r.err and "Traceback" not in r.err
+
+
+def test_ad_clean_invalid_encoding_returns_nonzero_without_traceback(tmp_path):
+    bad = tmp_path / "bad.md"
+    bad.write_bytes(b"\xff\xfe\x00broken")
+    r = run_cli("ad_clean", str(bad))
+    assert r.returncode == 1
+    assert "处理失败" in r.err and "Traceback" not in r.err
+
+
+def test_cli_wraps_uncaught_script_exception_without_traceback(tmp_path, monkeypatch, capsys):
+    for name in ("convert.py", "pipeline.py"):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    (tmp_path / "md_reorganizer.py").write_text(
+        'raise RuntimeError("boom")\n', encoding="utf-8")
+    monkeypatch.setattr(cli, "scripts_dir", lambda: tmp_path)
+    rc = cli.main(["md_reorganizer"])
+    captured = capsys.readouterr()
+    assert rc == 1
+    assert "RuntimeError" in captured.err and "boom" in captured.err
+    assert "Traceback" not in captured.err

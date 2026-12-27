@@ -186,10 +186,12 @@ def main():
         return 1
 
     changed_n = 0
+    failed_n = 0
     for f in targets:
         try:
             changed, log = fix_file(f, a.apply, not a.no_collapse)
         except Exception as e:  # noqa: BLE001
+            failed_n += 1
             sys.stderr.write("[错误] %s -> %s: %s\n" % (f, type(e).__name__, e))
             continue
         tag = ("已修复" + ("（已写入）" if a.apply else "（预览，未写入）")) if changed else "无变化"
@@ -204,6 +206,9 @@ def main():
     sys.stderr.write("\n[汇总] 扫描 %d 个文件，%d 个需要修复。%s\n"
                      % (len(targets), changed_n,
                         "" if a.apply else "当前为预览模式，加 --apply 才会写入。"))
+    if failed_n:
+        sys.stderr.write("[错误] %d 个文件处理失败。\n" % failed_n)
+        return 1
     return 0
 
 
