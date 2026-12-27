@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 26 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -264,6 +264,26 @@ python scripts/corpus_stats.py --dir ./docs --chunk-preview --chunk-max-chars 12
 
 ---
 
+## 批量转换（batch）
+
+递归把一个目录里的文档批量转成 Markdown，带清单与断点续跑：
+
+```bash
+omni-md-toolkit batch "D:\待处理文档" --out "D:\md_out"
+python scripts/batch_md.py "D:\待处理文档" --out "D:\md_out"    # 等价写法
+```
+
+与 `pipeline` 的分工：`pipeline.py` 已有目录批量转换（`--out`、`--skip-exists`、`-r`），但它只看「输出 `.md` 是否已存在」，没有清单、失败记录与并发；`batch` 在其之上只加「清单 + sha256 续跑 + 失败隔离 + 并发 + 汇总」，**不新建另一套转换实现**——每个文件仍复用 `pipeline.process_file()` 的流程（独立子进程调用 `convert.py`，参数与 pipeline 一致：源文件 `-o <out>.md --no-clean --no-gate`，随后版式自整理 + 质量门禁），不修改 `pipeline` 的现有行为。
+
+- 默认递归收集 `*.md` / `*.txt` / `*.docx` / `*.pptx` / `*.pdf`，可用 `--ext .txt,.docx` 过滤。
+- 清单写入 `OUT/manifest.jsonl`：每行 `{source, out, sha256, status: ok|failed|skipped, error, ts, bytes}`；每次运行合并更新，同一 `source` 只保留最新一条，已删除源文件的旧记录仍保留。
+- 断点续跑：上次 `status=ok`（或已跳过）且源文件 sha256 未变 → 跳过；`--force` 强制重跑；`--retry-failed` 只重跑上次失败项。
+- `--jobs N`（默认 1）用 `ThreadPoolExecutor` 并发，每个任务独立子进程，互不共享状态；`--fail-fast` 遇到首个失败即停止（默认关闭）。
+- 失败隔离：单个文件失败不影响其他文件，stderr 打一行失败原因并记入清单的 `error` 字段。
+- `--dry-run` 只打印将处理的文件，不写产物也不写清单；`--json` 只向 stdout 输出一行 `{processed, skipped, failed, total}`。有失败时退出码为 1。
+
+---
+
 ## 目录结构
 
 ```
@@ -290,10 +310,10 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 26 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
+│   ├── batch_md.py           # 批量转换清单与断点续跑（别名 batch）
 │   ├── md_reorganizer.py     # 版式自整理内核
 │   ├── md_lint.py            # 34 条质量门禁
 │   ├── docx_merge_table.py   # Word 合并单元格精准还原
@@ -406,8 +426,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 208 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
-
+pytest                       # 216 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

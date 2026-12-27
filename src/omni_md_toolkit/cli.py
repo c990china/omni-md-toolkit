@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """omni-md-toolkit 命令行入口：``omni-md-toolkit <子命令> [参数…]``。
 
-18 个脚本保持「独立脚本」形态（仓库的 ``scripts/*.py``，仍可 ``python scripts/xxx.py`` 直接运行，
+26 个脚本保持「独立脚本」形态（仓库的 ``scripts/*.py``，仍可 ``python scripts/xxx.py`` 直接运行，
 彼此按同目录文件路径互相加载）。本入口只做一件事：把子命令名映射到对应脚本，
 用 runpy 以 ``__main__`` 身份执行——参数原样透传，退出码原样返回
 （各脚本的退出码有含义：0 成功 / 1 失败 / 2 待当前模型接手 / 3 门禁不可信等）。
@@ -40,6 +40,7 @@ COMMANDS = {
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token 策略，结构安全边界）",
     "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
     "corpus_stats": "语料统计：md 语料目录总览（规模、结构、质量、语言占比、分块预览）",
+    "batch_md": "批量转换清单与断点续跑（别名 batch：manifest + sha256 + 失败隔离 + 并发）",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
@@ -94,6 +95,8 @@ def _utf8_stdio():
 def main(argv=None):
     _utf8_stdio()
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == "batch":
+        argv[0] = "batch_md"
     parser = argparse.ArgumentParser(
         prog="omni-md-toolkit",
         description="全能通用 Markdown 转换工具包：把任意文档转成干净、合规、可人工审阅的 Markdown。",
