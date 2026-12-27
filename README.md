@@ -329,6 +329,35 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ---
 
+## RAG 分块（chunk）
+
+内置纯标准库分块内核 `omni_md_toolkit.chunking`，把 Markdown 直接切成 RAG-ready 分块（不依赖 tiktoken 等分词库）：
+
+```bash
+# 输出 JSONL（每行一个 chunk）；不给 -o 时打印到 stdout
+omni-md-toolkit chunk "报告.md" -o chunks.jsonl
+omni-md-toolkit chunk "报告.md" -o chunks.jsonl --strategy heading --max-chars 2000 --overlap-chars 200
+omni-md-toolkit chunk "报告.md" -o chunks.jsonl --strategy token --max-tokens 400 --overlap-tokens 0
+omni-md-toolkit chunk "报告.md" -o chunks.jsonl --meta meta.json --source "报告.md"
+
+# 也可直接跑独立脚本或作为库调用
+python scripts/chunk.py "报告.md" -o chunks.jsonl --no-keep-tables --no-keep-code
+```
+
+```python
+from omni_md_toolkit.chunking import chunk_markdown
+
+chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=200)
+```
+
+- **策略**：`heading`（默认，优先按 h2/h3 标题分段，段内超长再按字符切）、`chars`（字符窗口 + overlap）、`token`（近似 token 上限，近似值 = `len(text)//4`）。
+- **结构安全边界**：绝不在 GFM 表格行内、围栏代码块内、一个列表项中间断开；若受保护结构本身超限，则整块保留并标记 `oversize=true`（可用 `--no-keep-tables` / `--no-keep-code` 放开对应保护）。
+- **JSONL 字段**：`id`（`text + char_start` 的 sha256 前缀，稳定可复现）、`text`、`heading_path`（标题路径数组）、`char_start`、`char_end`（原文半开区间，所有块并集无洞覆盖全文）、`token_count`、`oversize`；传入 `--source` 时附加 `source`。
+- **`--meta` 统计**：`chunk_count`、`total_chars`、`total_tokens`、`avg_tokens`、`oversize_count`，以及覆盖校验 `coverage`（`ok` / `starts_at_zero` / `ends_at_text_length` / `no_gaps` / `gaps` / `covered_chars` / `overlap_chars`）与 `coverage_ok`、`coverage_contiguous`。
+- 输入文件不存在或非法 UTF-8 时以退出码 1 返回中文报错，不直出 traceback。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -336,7 +365,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 164 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 185 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
