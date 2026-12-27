@@ -28,6 +28,7 @@ COMMANDS = {
     "kindle_to_md": "Kindle 电子书（azw3 / mobi / kf8 / epub）本地原生解包抽取",
     "ocr_llm": "扫描件 / 图片：渲染页面并交作业单，由当前模型看图写稿（不做 OCR）",
     "media_extract": "跨格式图片抽离落盘 + alt 作业单",
+    "html_to_md": "HTML → Markdown（纯标准库，正文抽取 / 链接转绝对 / 去图片）",
     "llm_review": "语义核对作业单：列出需按原文核对的点，交给当前模型处理",
 }
 

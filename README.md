@@ -128,6 +128,25 @@ python scripts/ad_clean.py "a.md" --ad-image   # 广告水印清理（图片广�
 
 ---
 
+## HTML 转 Markdown（html_to_md）
+
+纯标准库（`html.parser`，不依赖 bs4 / lxml）的 HTML → Markdown 转换，支持 `scripts/html_to_md.py` 直接运行与 `omni-md-toolkit html_to_md` 子命令：
+
+```bash
+omni-md-toolkit html_to_md page.html                 # 输出到 stdout
+omni-md-toolkit html_to_md page.html -o page.md      # 写出到文件
+omni-md-toolkit html_to_md - < page.html             # 从 stdin 读取
+omni-md-toolkit html_to_md page.html --main-only     # 正文抽取：去导航/页脚/广告等
+omni-md-toolkit html_to_md page.html --base-url https://example.com/a/   # 相对链接转绝对
+omni-md-toolkit html_to_md page.html --no-images     # 去掉图片
+```
+
+- 元素映射：h1–h6、p、ul/ol（嵌套）、li、GFM 表格（表头 + 对齐）、围栏代码块（保留 `language-xxx`）、嵌套 blockquote、`[text](href)`、`![alt](src)`、strong/b、em/i、行内 code、br、hr、dl/dt/dd。
+- 实体解码、折叠多余空行、丢弃注释；`--main-only` 按文本密度挑主容器并剔除 script/style/nav/footer/header/aside/form/iframe/noscript/svg。
+- 边界：空 HTML、畸形/未闭合标签、script 内文本不泄漏、超大属性值；文件编码先试 UTF-8 再回退 GBK，失败给出干净报错（退出码 1）。
+
+---
+
 ## 目录结构
 
 ```
@@ -158,7 +177,8 @@ omni-md-toolkit/
 │   ├── ad_clean.py           # 广告水印清理
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
-│   └── llm_review.py         # 语义核对作业单（第二段入口）
+│   ├── llm_review.py         # 语义核对作业单（第二段入口）
+│   └── html_to_md.py         # HTML → Markdown（纯标准库，正文抽取）
 └── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
 
@@ -226,7 +246,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 100 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
