@@ -37,6 +37,8 @@ COMMANDS = {
     "subtitle_to_md": "SRT / WebVTT 字幕 → Markdown（带时间戳清单或 --merge-gap 合并段落）",
     "ipynb_to_md": "Jupyter Notebook → Markdown（markdown + 代码块，可选输出/图片落盘）",
     "structured_to_md": "JSON / XML / YAML → Markdown（对象转标题树，数组对象转表格）",
+    "adoc_to_md": "AsciiDoc (.adoc) → Markdown（标题/列表/代码块/表格/引用/行内格式）",
+    "org_to_md": "Org-mode (.org) → Markdown（标题/列表/代码块/表格/元数据 frontmatter）",
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token 策略，结构安全边界）",
     "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
 }
