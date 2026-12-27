@@ -389,10 +389,11 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 199 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
-pytest                       # 91 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 203 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块、确定性 fuzz 解析器健壮性与各工具单测
 ruff check src scripts tests
 ```
+
+解析器健壮性另有确定性 fuzz 测试（`tests/test_fuzz_parsers.py`，固定随机种子 `20261227`，约 200 组畸形 Markdown），不引入新依赖，覆盖 `md_lint` / `md_reorganizer` / `fix_tables` / `convert` 四个入口。
 
 ---
 
