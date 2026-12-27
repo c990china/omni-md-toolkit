@@ -483,6 +483,27 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ---
 
+## 性能基准（bench）
+
+`bench` 子命令（`scripts/bench_md.py`）用确定性合成语料对转换 / 分块 / 检索 / 体检跑可复现基准，纯标准库实现（`time.perf_counter` + `tracemalloc`），输出 Markdown 报告或 JSON：
+
+```bash
+omni-md-toolkit bench                                      # medium 规模，Markdown 表格到 stdout
+omni-md-toolkit bench --scale small --repeat 3
+omni-md-toolkit bench --only convert,chunk --scale large
+omni-md-toolkit bench --json -o bench.json                 # 机器可读基线
+omni-md-toolkit bench -o REPORT.md                         # 含机器信息 / Python 版本 / git commit
+omni-md-toolkit bench --baseline base.json --check --threshold 20
+```
+
+- 基准项：`convert`（合成 Markdown/HTML 吞吐 MB/s）、`chunk`（大文档分块 chunks/s）、`search`（合成语料查询 QPS）、`lint`（合成文档 docs/s）；`--only` 逗号分隔选择。
+- 每项重复 `--repeat N`（默认 3）取中位数与 p90；`--scale small|medium|large` 控制语料规模（large 默认重复 3 次也可在约 60 秒内跑完）。
+- 某一步测量异常只记录原因并跳过，不中断其他项；缺失依赖模块（如分块/检索）时在报告注明。
+- `--json` 输出 `{"bench": {"<name>": {"median_ms", "p90_ms", "mb_per_s", "peak_kb"}}}`（分块/检索/体检附带对应速率字段）。
+- `--baseline FILE.json --check` 与基线比较，中位耗时退化超过 `--threshold`（默认 20%）时退出码 1。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -490,7 +511,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 266 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 273 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

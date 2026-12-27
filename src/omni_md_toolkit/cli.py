@@ -46,6 +46,7 @@ COMMANDS = {
     "merge": "按顺序合并多个 Markdown（空行分隔，可选目录与标题）",
     "dedupe": "语料近重复检测：SimHash/MinHash 聚类找重复 Markdown（默认只读干跑）",
     "bm25": "内置 BM25 检索：Markdown 语料关键词相关性打分排序（中文 bigram / 英文词）",
+    "bench": "性能基准套件：转换 / 分块 / 检索 / 体检（合成语料可复现，Markdown 报告）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
@@ -53,6 +54,7 @@ _SCRIPT_ALIASES = {
     "toc": "toc_md",
     "split": "split_md",
     "merge": "merge_md",
+    "bench": "bench_md",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
