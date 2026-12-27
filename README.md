@@ -108,6 +108,18 @@ omni-md-toolkit convert "扫描件.pdf"     # 第 2 步：重跑即自动合并 
 
 支持断点续跑：已存在的逐页稿自动跳过，中断后随时继续。
 
+批量处理目录（默认递归扫描图片 / PDF，逐文件断点续跑，待识别页合并成一份作业单，逐页稿已齐的文件自动合并）：
+
+```bash
+python scripts/ocr_llm.py --dir "待识别目录" --ext .pdf,.png      # 批量渲染 + 汇总作业单
+python scripts/ocr_llm.py --dir "待识别目录" --out "输出目录"      # 合并稿写到 --out 目录（<基名>.md）
+python scripts/ocr_llm.py --dir "待识别目录" --dry-run            # 只预览各文件总页数/已识别/待识别，不落盘
+python scripts/ocr_llm.py --dir "待识别目录" --json               # stdout 输出摘要 {processed, skipped, failed, total, pages_todo, pages_done}
+python scripts/ocr_llm.py --dir "待识别目录" --force              # 只重新渲染页面图片，不删除已写的逐页稿
+```
+
+退出码：`0` 完成 / `2` 待当前模型接手 / `1` 出错；`--dry-run` 只预览（不渲染、不写 manifest、不改任何文件）。
+
 ---
 
 ## 核心设计：两段式交付
@@ -490,7 +502,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 266 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 278 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

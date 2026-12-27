@@ -9,10 +9,13 @@
   - 合并后的整篇 MD **会自动过一遍版式自整理**（md_reorganizer），并按「与源文件同名」
     的规则写成 `<源文件基名>.md`（**不再产出 `_整理.md` 之类的副本**）。
   - 若当前模型没有视觉能力，脚本会打印作业单提醒：请在客户端换用具备视觉能力的模型后重跑。
-依赖：PyMuPDF（渲染页面）。**不需要 requests**。
+  - 批量模式（`--dir`）：递归扫描目录下的 PDF / 图片，逐文件断点续跑、汇总作业单、
+    逐页稿齐全的文件自动合并；`--dry-run` 只预览，`--json` 输出机器可读摘要。
+依赖：PyMuPDF（渲染 PDF）。**不需要 requests**。
 """
 import os
 import sys
+import json
 import argparse
 import importlib.util
 
@@ -26,6 +29,8 @@ except Exception:
     pass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+SUPPORTED_EXTS = (".pdf", ".png", ".jpg", ".jpeg", ".webp")
 
 
 def _find_script(name):
@@ -75,18 +80,27 @@ def page_draft_path(pages_dir, idx):
     return os.path.join(pages_dir, "page_%02d_ocr.md" % idx)
 
 
-def render_pages(src_path, pages_dir=None, dpi=200):
+def _check_source_ext(src_path):
+    ext = os.path.splitext(src_path)[1].lower()
+    if ext not in SUPPORTED_EXTS:
+        raise ValueError("不支持的文件类型：%s（支持：%s）"
+                         % (ext or "无扩展名", ", ".join(SUPPORTED_EXTS)))
+    return ext
+
+
+def render_pages(src_path, pages_dir=None, dpi=200, force=False):
     """把源文件渲染为逐页图片（PDF 逐页 PNG；单图 1 页，保留原扩展名），
 
-    返回 [(idx, 页面图片路径)]。已存在的图片会**复用**（不重复渲染），便于断点续跑。
+    返回 [(idx, 页面图片路径)]。已存在的图片会**复用**（不重复渲染），便于断点续跑；
+    `force=True` 时重新渲染 / 复制页面图片（重写已存在的 page_NN 图片），不动逐页稿。
     """
-    ext = os.path.splitext(src_path)[1].lower()
+    ext = _check_source_ext(src_path)
     pages_dir = pages_dir_for(src_path, pages_dir)
-    os.makedirs(pages_dir, exist_ok=True)
 
     if ext != ".pdf":
+        os.makedirs(pages_dir, exist_ok=True)
         dst = page_png_path(pages_dir, 1, ext)   # 保留真实扩展名（.jpg/.webp…）
-        if not os.path.exists(dst):
+        if force or not os.path.exists(dst):
             import shutil
             shutil.copyfile(src_path, dst)
         return [(1, dst)]
@@ -95,27 +109,30 @@ def render_pages(src_path, pages_dir=None, dpi=200):
         import pymupdf
     except Exception:
         raise RuntimeError("渲染 PDF 需要 PyMuPDF：pip install PyMuPDF")
+    os.makedirs(pages_dir, exist_ok=True)
     zoom = dpi / 72.0
     doc = pymupdf.open(src_path)
     pages = []
-    for i, page in enumerate(doc):
-        idx = i + 1
-        png = page_png_path(pages_dir, idx)
-        if not os.path.exists(png):
-            pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
-            pix.save(png)
-        pages.append((idx, png))
-    doc.close()
+    try:
+        for i, page in enumerate(doc):
+            idx = i + 1
+            png = page_png_path(pages_dir, idx)
+            if force or not os.path.exists(png):
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
+                pix.save(png)
+            pages.append((idx, png))
+    finally:
+        doc.close()
     return pages
 
 
-def plan_pages(src_path, pages_dir=None, dpi=200):
+def plan_pages(src_path, pages_dir=None, dpi=200, force=False):
     """渲染 + 统计进度，并写 manifest.json。
 
     返回 dict: {pages, todo(未识别页号), done(已有稿页号), pages_dir, manifest}
     """
     pages_dir = pages_dir_for(src_path, pages_dir)
-    pages = render_pages(src_path, pages_dir, dpi)
+    pages = render_pages(src_path, pages_dir, dpi, force=force)
     todo, done = [], []
     for idx, _png in pages:
         (done if os.path.exists(page_draft_path(pages_dir, idx)) else todo).append(idx)
@@ -129,7 +146,6 @@ def plan_pages(src_path, pages_dir=None, dpi=200):
                   for idx, png in pages],
     }
     try:
-        import json
         with open(os.path.join(pages_dir, MANIFEST_NAME), "w", encoding="utf-8") as f:
             json.dump(manifest, f, ensure_ascii=False, indent=2)
     except Exception:
@@ -138,12 +154,38 @@ def plan_pages(src_path, pages_dir=None, dpi=200):
             "pages_dir": pages_dir, "manifest": manifest}
 
 
+def dry_plan_pages(src_path, pages_dir=None):
+    """只统计进度（总页数 / 已识别 / 待识别），**不渲染、不写 manifest、不建目录**。"""
+    ext = _check_source_ext(src_path)
+    pages_dir = pages_dir_for(src_path, pages_dir)
+    if ext == ".pdf":
+        try:
+            import pymupdf
+        except Exception:
+            raise RuntimeError("渲染 PDF 需要 PyMuPDF：pip install PyMuPDF")
+        doc = pymupdf.open(src_path)
+        try:
+            total = doc.page_count
+        finally:
+            doc.close()
+        png_ext = ".png"
+    else:
+        total = 1
+        png_ext = ext
+    pages = [(idx, page_png_path(pages_dir, idx, png_ext))
+             for idx in range(1, total + 1)]
+    todo, done = [], []
+    for idx, _png in pages:
+        (done if os.path.exists(page_draft_path(pages_dir, idx)) else todo).append(idx)
+    return {"pages": pages, "todo": todo, "done": done,
+            "pages_dir": pages_dir, "manifest": None}
+
+
 def merge_drafts(pages_dir, out_path=None):
     """从磁盘逐页稿重建合并稿（**不依赖内存**）。返回 (md_text, missing_idx_list)。
 
     缺页**不静默**：missing 里逐页列出，由调用方显式处理。
     """
-    import json
     idxs = []
     mpath = os.path.join(pages_dir, MANIFEST_NAME)
     if os.path.exists(mpath):
@@ -152,13 +194,13 @@ def merge_drafts(pages_dir, out_path=None):
             idxs = [int(x["page"]) for x in m.get("pages", [])]
         except Exception:
             idxs = []
-    if not idxs:
-        import glob as _glob
-        import re as _re
-        for f in sorted(_glob.glob(os.path.join(pages_dir, "page_*_ocr.md"))):
-            mm = _re.search(r"page_(\d+)_ocr\.md$", os.path.basename(f))
-            if mm:
-                idxs.append(int(mm.group(1)))
+    # 逐页稿也要纳入（合并）：manifest 可能落后于磁盘上已有的逐页稿（如断点续跑）。
+    import glob as _glob
+    import re as _re
+    for f in sorted(_glob.glob(os.path.join(pages_dir, "page_*_ocr.md"))):
+        mm = _re.search(r"page_(\d+)_ocr\.md$", os.path.basename(f))
+        if mm:
+            idxs.append(int(mm.group(1)))
     idxs = sorted(set(idxs))
 
     blocks, missing = [], []
@@ -219,9 +261,12 @@ def handoff_text(src_path, plan):
     return "\n".join(L)
 
 
-def _do_merge(a, pdir):
+def _do_merge(a, pdir, src_path=None, out_path=None):
     """把逐页稿合并成整篇 → 自整理 → 写成与源文件同名的 .md。返回进程码。"""
-    out_path = a.output or default_out_path(a.src)
+    if src_path is None:
+        src_path = a.src
+    if out_path is None:
+        out_path = a.output or default_out_path(src_path)
     no_clean = getattr(a, "no_clean", False)
     if no_clean:
         sys.stderr.write("[警告] --no-clean 仅用于调试：本次产物为**未整理**稿，请勿直接交付。\n")
@@ -252,45 +297,354 @@ def _do_merge(a, pdir):
     return 0
 
 
-def main():
+# ================= 批量（--dir）：递归扫描 + 断点续跑 + 汇总 =================
+
+def normalize_exts(ext_spec):
+    """解析 --ext（逗号分隔，如 `.pdf,.png`）。返回 (有效扩展名集合, 被忽略的未知扩展名列表)。"""
+    if ext_spec is None:
+        return set(SUPPORTED_EXTS), []
+    valid, unknown = set(), []
+    for raw in ext_spec.split(","):
+        e = raw.strip().lower()
+        if not e:
+            continue
+        if not e.startswith("."):
+            e = "." + e
+        if e in SUPPORTED_EXTS:
+            valid.add(e)
+        else:
+            unknown.append(e)
+    if not valid:
+        raise ValueError("不支持的扩展名：%s（支持：%s）"
+                         % (ext_spec, ", ".join(SUPPORTED_EXTS)))
+    return valid, unknown
+
+
+def discover_sources(directory, exts=None):
+    """递归列出目录下支持的 PDF / 图片（按路径排序，结果稳定）。"""
+    allowed = set(exts) if exts else set(SUPPORTED_EXTS)
+    found = []
+    for root, dirs, files in os.walk(directory):
+        # 跳过逐页工作目录（`_pages/` 里是渲染产物，不能当成新的源文件）
+        dirs[:] = sorted(d for d in dirs if d != PAGES_DIRNAME)
+        for name in sorted(files):
+            if os.path.splitext(name)[1].lower() in allowed:
+                found.append(os.path.join(root, name))
+    return found
+
+
+def _batch_pages_dir(a, src_path):
+    """批量模式下每个源文件各自的页稿目录（`--pages-dir` 给定时按其下再分基名）。"""
+    if getattr(a, "pages_dir", None):
+        stem = os.path.splitext(os.path.basename(src_path))[0]
+        return os.path.join(a.pages_dir, stem)
+    return pages_dir_for(src_path, None)
+
+
+def _batch_out_path(a, src_path):
+    out_dir = getattr(a, "out_dir", None)
+    if out_dir:
+        stem = os.path.splitext(os.path.basename(src_path))[0]
+        return os.path.join(out_dir, stem + ".md")
+    return default_out_path(src_path)
+
+
+def _file_progress_line(src_path, total, done, todo, suffix=""):
+    return ("  文件: %s（总页数 %d；已识别 %d；待识别 %d）%s\n"
+            % (src_path, total, done, todo, suffix))
+
+
+def _emit_json(payload):
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def _new_summary(total=0):
+    return {"processed": 0, "skipped": 0, "failed": 0,
+            "total": total, "pages_todo": 0, "pages_done": 0}
+
+
+def _validate_out_dir(out_dir, create=True):
+    if not out_dir:
+        return None
+    try:
+        if os.path.exists(out_dir) and not os.path.isdir(out_dir):
+            return "--out 不是目录：%s" % out_dir
+        if create:
+            os.makedirs(out_dir, exist_ok=True)
+            if not os.access(out_dir, os.W_OK):
+                return "输出目录不可写：%s" % out_dir
+    except OSError as e:
+        return "输出目录不可用 %s: %s" % (out_dir, e)
+    return None
+
+
+def run_batch(a, exts):
+    """批量处理 --dir 目录。返回 (退出码, json 摘要)。"""
+    files = discover_sources(a.dir, exts)
+    summary = _new_summary(len(files))
+    if not files:
+        sys.stderr.write("[提示] 目录中没有可处理的文件：%s\n" % a.dir)
+        if getattr(a, "json_output", False):
+            _emit_json(summary)
+        return 0, summary
+
+    out_err = _validate_out_dir(getattr(a, "out_dir", None), create=not a.dry_run)
+    if out_err:
+        sys.stderr.write("[错误] %s\n" % out_err)
+        summary["failed"] = len(files)
+        if getattr(a, "json_output", False):
+            _emit_json(summary)
+        return 1, summary
+
+    failures = []
+    handoff_parts = []
+
+    for src in files:
+        pdir = _batch_pages_dir(a, src)
+        try:
+            if a.merge:
+                plan = dry_plan_pages(src, pdir)
+                total, done, todo = (len(plan["pages"]), len(plan["done"]),
+                                     len(plan["todo"]))
+                sys.stderr.write(_file_progress_line(src, total, done, todo))
+                summary["pages_done"] += done
+                summary["pages_todo"] += todo
+                if todo:
+                    reason = "缺逐页稿页：%s" % ", ".join(map(str, todo))
+                    failures.append((src, reason))
+                    summary["failed"] += 1
+                    sys.stderr.write("[失败] %s: %s\n" % (src, reason))
+                    continue
+                summary["skipped"] += 1
+                rc = _do_merge(a, pdir, src_path=src, out_path=_batch_out_path(a, src))
+                if rc != 0:
+                    summary["failed"] += 1
+                    failures.append((src, "合并失败"))
+                continue
+
+            if a.dry_run:
+                plan = dry_plan_pages(src, pdir)
+                total, done, todo = (len(plan["pages"]), len(plan["done"]),
+                                     len(plan["todo"]))
+                sys.stderr.write(_file_progress_line(src, total, done, todo,
+                                                     "（dry-run，不落盘）"))
+                summary["pages_done"] += done
+                summary["pages_todo"] += todo
+                if not plan["todo"]:
+                    summary["skipped"] += 1
+                continue
+
+            # 逐页稿已齐且未强制重渲染：无需渲染，直接跳过（或自动合并）
+            if not a.force:
+                pre = dry_plan_pages(src, pdir)
+                if not pre["todo"]:
+                    total = len(pre["pages"])
+                    done = len(pre["done"])
+                    summary["pages_done"] += done
+                    summary["skipped"] += 1
+                    sys.stderr.write(_file_progress_line(src, total, done, 0,
+                                                         "（逐页稿已齐，跳过渲染）"))
+                    if a.render_only:
+                        sys.stderr.write("[视觉识别] 全部 %d 页逐页稿已就绪：%s\n"
+                                         % (total, src))
+                        continue
+                    rc = _do_merge(a, pdir, src_path=src,
+                                   out_path=_batch_out_path(a, src))
+                    if rc != 0:
+                        summary["failed"] += 1
+                        failures.append((src, "合并失败"))
+                    continue
+
+            plan = plan_pages(src, pdir, a.dpi, force=a.force)
+            total, done, todo = (len(plan["pages"]), len(plan["done"]),
+                                 len(plan["todo"]))
+            summary["pages_done"] += done
+            summary["pages_todo"] += todo
+            summary["processed"] += 1
+            sys.stderr.write(_file_progress_line(
+                src, total, done, todo, "（已重新渲染）" if a.force else ""))
+
+            if todo:
+                handoff_parts.append(handoff_text(src, plan))
+            elif a.render_only:
+                sys.stderr.write("[视觉识别] 全部 %d 页逐页稿已就绪：%s\n"
+                                 % (total, src))
+            else:
+                sys.stderr.write("[视觉识别] 全部 %d 页逐页稿已就绪，直接合并：%s\n"
+                                 % (total, src))
+                rc = _do_merge(a, pdir, src_path=src,
+                               out_path=_batch_out_path(a, src))
+                if rc != 0:
+                    summary["failed"] += 1
+                    failures.append((src, "合并失败"))
+        except Exception as e:  # noqa: BLE001 —— 单个文件失败不中断整批
+            summary["failed"] += 1
+            failures.append((src, str(e)))
+            sys.stderr.write("[失败] %s: %s\n" % (src, e))
+
+    if handoff_parts:
+        sys.stderr.write("\n\n".join(handoff_parts) + "\n")
+    if failures:
+        sys.stderr.write("[失败列表]\n")
+        for src, reason in failures:
+            sys.stderr.write("  - %s: %s\n" % (src, reason))
+
+    if getattr(a, "json_output", False):
+        _emit_json(summary)
+    if summary["failed"]:
+        rc = 1
+    elif a.dry_run:
+        rc = 0
+    elif summary["pages_todo"]:
+        rc = 2
+    else:
+        rc = 0
+    return rc, summary
+
+
+def _run_single(a):
+    src = a.src
+    if not os.path.isfile(src):
+        sys.stderr.write("[错误] 源文件不存在：%s\n" % src)
+        return 1
+    try:
+        _check_source_ext(src)
+    except ValueError as e:
+        sys.stderr.write("[错误] %s\n" % e)
+        return 1
+
+    pdir = pages_dir_for(src, a.pages_dir)
+    summary = _new_summary(1)
+
+    if a.dry_run:
+        try:
+            plan = dry_plan_pages(src, a.pages_dir)
+        except Exception as e:  # noqa: BLE001
+            sys.stderr.write("[错误] %s\n" % e)
+            summary["failed"] = 1
+            if getattr(a, "json_output", False):
+                _emit_json(summary)
+            return 1
+        total, done, todo = len(plan["pages"]), len(plan["done"]), len(plan["todo"])
+        sys.stderr.write(_file_progress_line(src, total, done, todo,
+                                             "（dry-run，不落盘）"))
+        summary["pages_done"] = done
+        summary["pages_todo"] = todo
+        if not todo:
+            summary["skipped"] = 1
+        if getattr(a, "json_output", False):
+            _emit_json(summary)
+        return 0
+
+    if a.merge:
+        rc = _do_merge(a, pdir)
+        if rc == 0:
+            summary["skipped"] = 1
+        else:
+            summary["failed"] = 1
+        if getattr(a, "json_output", False):
+            _emit_json(summary)
+        return rc
+
+    try:
+        plan = plan_pages(src, a.pages_dir, a.dpi, force=a.force)
+    except Exception as e:  # noqa: BLE001
+        sys.stderr.write("[错误] %s\n" % e)
+        summary["failed"] = 1
+        if getattr(a, "json_output", False):
+            _emit_json(summary)
+        return 1
+    summary["processed"] = 1
+    summary["pages_done"] = len(plan["done"])
+    summary["pages_todo"] = len(plan["todo"])
+
+    if a.render_only:
+        if not plan["todo"]:
+            sys.stderr.write("[视觉识别] 全部 %d 页逐页稿已就绪。\n" % len(plan["pages"]))
+            if getattr(a, "json_output", False):
+                _emit_json(summary)
+            return 0
+        sys.stderr.write(handoff_text(src, plan) + "\n")
+        if getattr(a, "json_output", False):
+            _emit_json(summary)
+        return 2
+
+    if not plan["todo"]:
+        sys.stderr.write("[视觉识别] 全部 %d 页逐页稿已就绪，直接合并。\n"
+                         % len(plan["pages"]))
+        rc = _do_merge(a, pdir)
+        if rc != 0:
+            summary["failed"] = 1
+        if getattr(a, "json_output", False):
+            _emit_json(summary)
+        return rc
+    sys.stderr.write(handoff_text(src, plan) + "\n")
+    if getattr(a, "json_output", False):
+        _emit_json(summary)
+    return 2
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(
         description="扫描/图片 → Markdown（由当前模型看图识别；不做 OCR、不走网关）")
-    ap.add_argument("src", help="扫描型 PDF 或图片（png/jpg/jpeg/webp）")
+    ap.add_argument("src", nargs="?", default=None,
+                    help="扫描型 PDF 或图片（png/jpg/jpeg/webp）；传了它即按单文件处理")
+    ap.add_argument("--dir", default=None,
+                    help="批量处理目录下的 PDF / 图片（默认递归，配合 --ext 过滤）")
+    ap.add_argument("--ext", default=None,
+                    help="批量模式按扩展名过滤，逗号分隔，如 --ext .pdf,.png")
     ap.add_argument("-o", "--output", default=None,
-                    help="输出 .md（默认与源文件同名的 <基名>.md）")
+                    help="单文件输出 .md（默认与源文件同名的 <基名>.md）")
+    ap.add_argument("--out", dest="out_dir", default=None,
+                    help="批量模式合并稿输出目录（默认与源文件同目录、<基名>.md）")
     ap.add_argument("--pages-dir", default=None,
-                    help="逐页工作目录（默认 <源文件目录>/_pages/<基名>/）")
+                    help="逐页工作目录（单文件默认 <源文件目录>/_pages/<基名>/）")
     ap.add_argument("--dpi", type=int, default=200, help="PDF 渲染 DPI（默认 200）")
+    ap.add_argument("--force", action="store_true",
+                    help="重新渲染页面（重写已存在的 page_NN 图片），不删除逐页稿")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="只列出将处理的文件与页数进度，不渲染、不写 manifest、不改任何文件")
+    ap.add_argument("--json", dest="json_output", action="store_true",
+                    help="stdout 输出一行 JSON 摘要（人类日志走 stderr）")
     ap.add_argument("--render-only", action="store_true",
                     help="只渲染页面并打印作业单（交给当前模型看图），不做合并")
     ap.add_argument("--merge", action="store_true",
                     help="把已落盘的逐页稿合并成整篇（自整理后写成 <基名>.md）")
     ap.add_argument("--no-clean", action="store_true",
                     help="【仅调试】合并时不套用版式自整理；产物为未整理稿，勿直接交付")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
-    pdir = pages_dir_for(a.src, a.pages_dir)
+    if not a.src and not a.dir:
+        ap.error("请提供源文件（src）或批量目录（--dir）")
 
-    # ---- 显式合并 ----
-    if a.merge:
-        return _do_merge(a, pdir)
+    # 传了 src 仍按单文件处理（即使同时给了 --dir）
+    if a.src:
+        return _run_single(a)
 
-    # ---- 只渲染 + 交作业 ----
-    if a.render_only:
-        plan = plan_pages(a.src, a.pages_dir, a.dpi)
-        if not plan["todo"]:
-            sys.stderr.write("[视觉识别] 全部 %d 页逐页稿已就绪。\n" % len(plan["pages"]))
-            return 0
-        sys.stderr.write(handoff_text(a.src, plan) + "\n")
-        return 2
+    if not os.path.exists(a.dir):
+        sys.stderr.write("[错误] 目录不存在：%s\n" % a.dir)
+        if a.json_output:
+            _emit_json(_new_summary(0))
+        return 1
+    if not os.path.isdir(a.dir):
+        sys.stderr.write("[错误] 不是目录：%s\n" % a.dir)
+        if a.json_output:
+            _emit_json(_new_summary(0))
+        return 1
 
-    # ---- 默认：渲染 + 交作业；逐页稿已齐则直接合并 ----
-    plan = plan_pages(a.src, a.pages_dir, a.dpi)
-    if not plan["todo"]:
-        sys.stderr.write("[视觉识别] 全部 %d 页逐页稿已就绪，直接合并。\n" % len(plan["pages"]))
-        return _do_merge(a, pdir)
-    sys.stderr.write(handoff_text(a.src, plan) + "\n")
-    return 2          # 2 = 待当前模型接手（不是失败）
+    try:
+        exts, unknown = normalize_exts(a.ext)
+    except ValueError as e:
+        sys.stderr.write("[错误] %s\n" % e)
+        if a.json_output:
+            _emit_json(_new_summary(0))
+        return 1
+    for e in unknown:
+        sys.stderr.write("[警告] 忽略不支持的扩展名：%s\n" % e)
+
+    rc, _summary = run_batch(a, exts)
+    return rc
 
 
 if __name__ == "__main__":
