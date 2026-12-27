@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 29 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -283,6 +283,24 @@ omni-md-toolkit merge a.md b.md --toc --title "合集" -o merged.md
 - `split`：按指定标题级别拆分，文件名取标题 slug；围栏代码块与表格里的 `#` 不会误切；已存在文件默认不覆盖。
 - `merge`：按给定顺序拼接多个文件，块间空行分隔；`--toc` 复用目录逻辑，`--title` 生成 `# 标题` 与说明行。
 - 输入文件不存在、为空或解析失败时输出中文错误并以退出码 `1` 结束。
+## 代码块抽取（snippets）
+
+从 Markdown 里抽出所有围栏代码块（纯标准库），用于代码审阅、批量语法检查或导出为独立文件：
+
+```bash
+python scripts/snippet_extract.py a.md                         # 列出每个代码块
+python scripts/snippet_extract.py a.md --lang python           # 只看指定语言
+python scripts/snippet_extract.py a.md --out snippets/         # 写成 001.py / 002.sh …
+python scripts/snippet_extract.py a.md --check-syntax          # 对 python 块做 ast.parse
+python scripts/snippet_extract.py a.md --check-syntax --strict # 有错退出码 1
+python scripts/snippet_extract.py a.md --json                  # 结构化输出
+```
+
+- 每块输出 `{index, lang, line_start, line_end, chars, closed}`；`--out` 按语言映射扩展名（未知语言用 `.txt`）。
+- 支持 ``` 与 `~~~` 两种围栏，兼容带属性的围栏（如 ```python title="x"）；4 空格缩进代码块不算围栏。
+- 嵌套围栏要求闭合围栏同字符且长度不短于开启围栏；未闭合围栏读到文末并标记 `closed=false`（`--strict` 视为失败）。
+- `--check-syntax` 只检查 `python` 块，语法错误行号映射回原 Markdown 行号。
+- 安装包后同样可用 `omni-md-toolkit snippets a.md --check-syntax`。
 
 ---
 
@@ -312,8 +330,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 29 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -328,6 +345,7 @@ omni-md-toolkit/
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
 │   ├── search_md.py          # 本地 Markdown 全文检索（纯标准库）
+│   ├── snippet_extract.py    # 围栏代码块抽取与 Python 语法检查（纯标准库）
 │   └── llm_review.py         # 语义核对作业单（第二段入口）
 └── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
@@ -428,7 +446,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 226 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 235 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
