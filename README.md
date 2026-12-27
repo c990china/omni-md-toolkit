@@ -199,17 +199,26 @@ omni-md-toolkit pipeline "./待处理文档" --jobs 4
 omni-md-toolkit pipeline "./待处理文档" --jobs 4 --fail-fast   # 遇到首个失败即停止
 ```
 
-### Docker
+### Docker 与打包自检
 
-仓库提供 `Dockerfile`（`python:3.12-slim`，非 root 运行，入口为 `omni-md-toolkit`）与 `.dockerignore`：
+仓库提供 `Dockerfile`（`python:3.12-slim`，非 root 运行，`WORKDIR /data`，入口为 `omni-md-toolkit`）、`.dockerignore` 与 `docker-compose.yml`（详见 [docs/docker.md](docs/docker.md)）：
 
 ```bash
 docker build -t omni-md-toolkit .
-docker run --rm -v "${PWD}:/work" omni-md-toolkit convert "报告.docx"
-docker run --rm -v "${PWD}:/work" omni-md-toolkit doctor
+docker run --rm -v "${PWD}:/data" omni-md-toolkit convert "报告.docx"
+docker run --rm -v "${PWD}:/data" omni-md-toolkit doctor
+docker compose run --rm omni-md-toolkit doctor
 ```
 
 挂载目录需对容器内非 root 用户可写（Linux 下可加 `--user "$(id -u):$(id -g)"`）。
+
+打包前自检（纯标准库，检查 pyproject 元数据、中英文 README、版本一致性、>5MB 的跟踪文件；有问题退出码 1）：
+
+```bash
+python scripts/package_check.py
+python scripts/package_check.py --json
+omni-md-toolkit package_check --max-mb 5
+```
 
 ### GitHub Actions 中调用
 
@@ -514,7 +523,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 285 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 298 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

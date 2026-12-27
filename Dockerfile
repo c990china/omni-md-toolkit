@@ -11,7 +11,7 @@ COPY . .
 RUN pip install --no-cache-dir . \
     && useradd --create-home --uid 10001 omdt
 
-WORKDIR /work
+WORKDIR /data
 USER omdt
 
 ENTRYPOINT ["omni-md-toolkit"]
