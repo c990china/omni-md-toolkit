@@ -12,7 +12,7 @@ SCRIPTS = REPO_ROOT / "scripts"
 
 # 与 src/omni_md_toolkit/cli.py 的 COMMANDS 保持一致：每个子命令都必须有对应脚本
 ALL_SCRIPTS = [
-    "ad_clean", "convert", "doc_to_docx", "docx_merge_table", "docx_pptx_to_md",
+    "ad_clean", "convert", "dedupe", "doc_to_docx", "docx_merge_table", "docx_pptx_to_md",
     "eml_to_md", "extract_text_pdf", "fix_tables", "ipynb_to_md", "kindle_to_md",
     "llm_review", "md_lint", "md_reorganizer", "media_extract", "ocr_llm",
     "pipeline", "structured_to_md", "subtitle_to_md", "chunk", "search_md", "corpus_stats",

@@ -421,6 +421,23 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ---
 
+## 语料去重（dedupe）
+
+RAG 语料里常混入同一文档的多个副本（不同目录 / 命名 / 改了几段的旧版）。`dedupe` 纯标准库实现 SimHash 与 MinHash，按相似度聚类找出近重复 Markdown，默认**只读干跑、不删除任何文件**：
+
+```bash
+python scripts/dedupe_md.py "docs" -r                              # 递归扫描并打印重复分组
+python scripts/dedupe_md.py a.md b.md --json groups.json           # 指定若干文件 + JSON 输出
+python scripts/dedupe_md.py "docs" -r --algo minhash --threshold 0.9   # 换 MinHash / 调阈值
+python scripts/dedupe_md.py "docs" -r --delete --confirm           # 危险：删除组内非代表文件
+```
+
+- 指纹内核在 `omni_md_toolkit.dedupe`：`simhash64(text, shingle=4, window=64)`（4-gram shingle 的 MD5 64 位哈希按位加权）、`hamming` / `similarity`，以及 128 维 MinHash；同输入两次指纹一致。
+- 默认剥离 HTML 标签 / 注释与代码块噪声（`--keep-code` 可保留代码块参与指纹）；二进制或非 UTF-8 文件自动跳过。
+- 相似度默认阈值 `0.92`（`>=` 阈值归为一组），每组给出代表文件、重复文件列表及各自与代表的相似度；建议先人工确认 `groups.json`，再用 `--delete --confirm` 清理。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -428,7 +445,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 226 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 244 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

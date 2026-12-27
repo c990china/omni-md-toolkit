@@ -43,6 +43,7 @@ COMMANDS = {
     "toc": "生成 Markdown 目录（GitHub 风格锚点，支持深度与有序列表）",
     "split": "按指定标题级别把 Markdown 拆成多个文件（可生成 index.md）",
     "merge": "按顺序合并多个 Markdown（空行分隔，可选目录与标题）",
+    "dedupe": "语料近重复检测：SimHash/MinHash 聚类找重复 Markdown（默认只读干跑）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
