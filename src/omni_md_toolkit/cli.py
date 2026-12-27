@@ -40,9 +40,24 @@ COMMANDS = {
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token 策略，结构安全边界）",
     "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
     "corpus_stats": "语料统计：md 语料目录总览（规模、结构、质量、语言占比、分块预览）",
+    "toc": "生成 Markdown 目录（GitHub 风格锚点，支持深度与有序列表）",
+    "split": "按指定标题级别把 Markdown 拆成多个文件（可生成 index.md）",
+    "merge": "按顺序合并多个 Markdown（空行分隔，可选目录与标题）",
+}
+
+# 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
+_SCRIPT_ALIASES = {
+    "toc": "toc_md",
+    "split": "split_md",
+    "merge": "merge_md",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
+
+
+def script_name(command):
+    """子命令对应的脚本文件名（不含 .py）。"""
+    return _SCRIPT_ALIASES.get(command, command)
 
 
 def scripts_dir() -> Path:
@@ -115,7 +130,7 @@ def main(argv=None):
         return 0
 
     try:
-        script = scripts_dir() / (ns.command + ".py")
+        script = scripts_dir() / (script_name(ns.command) + ".py")
     except FileNotFoundError as exc:
         sys.stderr.write(f"[错误] {exc}\n")
         return 1
