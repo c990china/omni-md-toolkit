@@ -17,7 +17,7 @@ ALL_SCRIPTS = [
     "llm_review", "md_lint", "md_reorganizer", "media_extract", "ocr_llm",
     "pipeline", "structured_to_md", "subtitle_to_md", "chunk", "search_md",
     "md2html", "md2docx",
-    "doctor", "completion",
+    "doctor", "completion", "plugins",
 ]
 
 

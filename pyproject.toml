@@ -67,7 +67,7 @@ dev = ["pytest>=7", "ruff>=0.6"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/omni_md_toolkit"]
 
-# 14 个脚本保持「独立脚本」形态放在仓库的 scripts/ 下（彼此按同目录文件路径互相加载），
+# 25 个脚本保持「独立脚本」形态放在仓库的 scripts/ 下（彼此按同目录文件路径互相加载），
 # 安装时整目录随包带上，运行入口按 __file__ 定位，脚本本身零改动。
 [tool.hatch.build.targets.wheel.force-include]
 "scripts" = "omni_md_toolkit/scripts"
