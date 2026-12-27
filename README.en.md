@@ -73,35 +73,6 @@ omni-md-toolkit convert "scan.pdf"     # pass 2: rerun — pages are merged, nor
 
 Finished pages are skipped automatically, so you can resume at any time.
 
-## Offline browser demo
-
-Open [docs/demo.html](docs/demo.html) to try it locally in your browser: drop or pick a
-`.txt` / `.md` / `.csv` file, preview the converted Markdown, and download it. Everything runs
-in browser memory — no uploads and no external API calls. For DOCX / PPTX / PDF / EPUB and
-other formats, use the Python CLI.
-
-## RAG ingestion example
-
-Convert a folder of documents to Markdown plus a JSONL metadata sidecar (source, output, title,
-character count, plain-text length), ready for chunking and embedding. The example uses only the
-standard library and this package — see [examples/rag_ingest.py](examples/rag_ingest.py):
-
-```bash
-# Offline demo with synthetic .md / .txt / .csv inputs
-python examples/rag_ingest.py --demo -o ./rag_demo_out
-
-# Your own folder (--recursive scans subdirectories)
-python examples/rag_ingest.py ./docs -o ./rag_out --recursive
-
-# Also emit heading-aware chunks to chunks.jsonl (--max-chars defaults to 1200)
-python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks --max-chars 1200
-```
-
-Each source file becomes a same-named `.md`, plus a `manifest.jsonl` with one metadata record per
-line. With `--chunks`, a `chunks.jsonl` is also written: heading-aware chunks, one per line with
-`text`, `heading_path`, `source`, `chunk_index`, and `char_count`, targeting at most `--max-chars`
-(default 1200) per chunk; a single oversized code fence, table, or paragraph is kept intact. Use `--no-gate` for table-like files without an H1 (e.g. CSV); the demo enables it by default.
-
 ## Design: two stages
 
 **Stage 1 (scripts — deterministic, free, reproducible)** owns layout: join broken lines, set heading levels, strip headers and footers, collapse blank lines.
@@ -133,9 +104,23 @@ omni-md-toolkit ad_clean "a.md"                           # remove ad / watermar
 - **Kindle e-book (azw3)**: gate result E0 / W0 / I0 with zero character loss; chapters follow the OPF spine, not file-name order.
 - **19 HR process documents**: mermaid diagrams converged to single A4-portrait graphs (up to 17 nodes, 12 levels deep).
 
+## Offline browser demo
+
+Open [`docs/demo.html`](docs/demo.html) directly in your browser (no Python or server required) to try `.csv` / `.txt` / `.md` → Markdown conversion with rendered preview and `.md` download. It is a single self-contained file with zero external requests—all conversion happens locally in the browser with no uploads.
+
+## RAG ingestion example
+
+`examples/rag_ingest.py` uses only the standard library and `omni-md-toolkit` to convert a folder of documents to Markdown alongside a JSONL metadata sidecar (`source`, `output`, `title`, `char_count`, `plain_text_length`). Pass `--chunks` (with optional `--max-chars`, default `1200`) to also emit heading-aware chunks to `chunks.jsonl` (`text`, `heading_path`, `source`, `chunk_index`, `char_count`). Single fenced code blocks, tables, or paragraphs larger than `--max-chars` are kept intact rather than split mid-block.
+
+```bash
+python examples/rag_ingest.py --demo                                    # offline synthetic demo
+python examples/rag_ingest.py --demo --chunks --max-chars 1200          # also emit chunks.jsonl
+python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks  # convert a folder
+```
+
 ## Contributing
 
-Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest`. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (77 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

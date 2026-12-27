@@ -45,7 +45,7 @@ PUNCT_REPLACEMENTS = [
     (r'[,，。]+([）)）])', r'\1'),  # 标点后多余逗号
     # 编号格式纠错
     (r'^(\d+)[、，](?![\d])', r'\1. '),   # `1、` → `1. `
-    (r'^(\d+)[．\.。](?![A-Z\d])', r'\1. '),  # `1．` → `1. `
+    (r'^(\d+)[．\.。](?![A-Z\d])\s*', r'\1. '),  # `1．` / `1. ` → `1. `（吞掉原空白，避免双空格被下条规则压成 `1.xxx`）
     # 分项编号（续）
     (r'^(\d+)\s*[．、](?=\S)', r'\1. '),  # `1、xxx` → `1. xxx`
     # 冒号对齐项
@@ -272,6 +272,58 @@ RE_HEAD_DETECT = re.compile(r'^(\d+(?:\.\d+)*)\.?\s')
 RE_TOC_FILLER = re.compile(r'[\.．。｡]{3,}\s*\d+\s*$')
 RE_UNIT = re.compile(r'^\d+(?:\.\d+)*\s*(?:[米厘米毫米千米公里kcmMm²m³吨千克公斤克kgtg台个件项张页套倍层条人次元年月日%％°]+)$')
 
+RE_FENCE = re.compile(r'^\s{0,3}(`{3,}|~{3,})')
+
+
+def _update_fence_state(line, fence):
+    """更新代码围栏状态。返回 (is_fenced_line, new_fence)。
+    fence 为 None 或 (char, length)；未闭合围栏会一直持续到文件末尾。
+    """
+    m = RE_FENCE.match(line)
+    if fence is not None:
+        ch, n = fence
+        if m and m.group(1)[0] == ch and len(m.group(1)) >= n and not line[m.end():].strip():
+            return True, None
+        return True, fence
+    if m:
+        return True, (m.group(1)[0], len(m.group(1)))
+    return False, None
+
+
+def _stash_fenced_blocks(text):
+    """将所有围栏代码块（含未闭合围栏至 EOF）整体替换为占位符，防止后续步骤误改。"""
+    lines = text.split('\n')
+    out = []
+    blocks = []
+    buf = []
+    fence = None
+    for line in lines:
+        was_in = fence is not None
+        is_fenced, next_fence = _update_fence_state(line, fence)
+        if not was_in and is_fenced:
+            buf = [line]
+        elif was_in and is_fenced:
+            buf.append(line)
+            if next_fence is None:
+                out.append(f"\x00FENCE{len(blocks)}\x00")
+                blocks.append('\n'.join(buf))
+                buf = []
+        else:
+            out.append(line)
+        fence = next_fence
+    if buf:
+        # 未闭合围栏：直到文件末尾原样保留
+        out.append(f"\x00FENCE{len(blocks)}\x00")
+        blocks.append('\n'.join(buf))
+    return '\n'.join(out), blocks
+
+
+def _restore_fenced_blocks(text, blocks):
+    for i, blk in enumerate(blocks):
+        text = text.replace(f"\x00FENCE{i}\x00", blk)
+    return text
+
+
 def normalize_numbered_headings(md_text):
     """按「编号段数」统一标题级别（确定性后处理，覆盖扫描/文本两条路线）。
 
@@ -280,8 +332,49 @@ def normalize_numbered_headings(md_text):
       - `1.1` / `5.1` / `3.1`   -> 2 段 -> `###`（h3，条）
       - `1.1.1` / `3.4.1`       -> 3 段 -> `####`（h4，款）
     """
+    lines = md_text.split('\n')
+
+    # 预扫描：标记「连续 >=2 条的无 # 单层编号项（如 1. ... / 2. ... / 3. ...）」，
+    # 它们是有序列表，不应被误升为 ## 标题；围栏代码块内不参与计数。
+    is_list_item = [False] * len(lines)
+    fence = None
+    single_depth_idx = []
+    for idx, line in enumerate(lines):
+        is_fenced, fence = _update_fence_state(line, fence)
+        if is_fenced:
+            if len(single_depth_idx) >= 2:
+                for k in single_depth_idx:
+                    is_list_item[k] = True
+            single_depth_idx = []
+            continue
+        s = line.strip()
+        if not s:
+            if len(single_depth_idx) >= 2:
+                for k in single_depth_idx:
+                    is_list_item[k] = True
+            single_depth_idx = []
+            continue
+        m_list = (not s.startswith('#')) and RE_HEAD_DETECT.match(s)
+        if (m_list and len(m_list.group(1).split('.')) == 1
+                and not RE_TOC_FILLER.search(s) and not RE_UNIT.match(s)):
+            single_depth_idx.append(idx)
+        else:
+            if len(single_depth_idx) >= 2:
+                for k in single_depth_idx:
+                    is_list_item[k] = True
+            single_depth_idx = []
+    if len(single_depth_idx) >= 2:
+        for k in single_depth_idx:
+            is_list_item[k] = True
+
     out = []
-    for line in md_text.split('\n'):
+    fence = None
+    for idx, line in enumerate(lines):
+        is_fenced, fence = _update_fence_state(line, fence)
+        if is_fenced:
+            out.append(line); continue
+        if is_list_item[idx]:
+            out.append(line); continue
         s = line.strip()
         if not s:
             out.append(line); continue
@@ -330,6 +423,9 @@ def full_reorganize(text, dedup=True, verbose=False):
         if verbose:
             print("  " + msg, flush=True)
 
+    # 先暂存所有围栏代码块（含未闭合围栏），避免中间任意步骤改写围栏内的标点、注释、分隔线或编号行。
+    text, fenced_blocks = _stash_fenced_blocks(text)
+
     # Step 0
     p("步骤 0/7: 清理页眉页脚残留 + 封面残片...")
     text = strip_pdf_headers_footers(text)
@@ -373,6 +469,8 @@ def full_reorganize(text, dedup=True, verbose=False):
     text = merge_cross_page_fragments(text)
     text = re.sub(r'\n{3,}', '\n\n', text)
     text = normalize_blank_lines(text)
+    if fenced_blocks:
+        text = _restore_fenced_blocks(text, fenced_blocks)
     return text.strip() + '\n'
 
 
@@ -387,8 +485,15 @@ def reorganize(md_text, dedup=True, preserve_blanks=True):
     # UnboundLocalError: cannot access local variable 'prev_blank'。
     # 初始置 True（语义＝"行首已在空行之后"）→ 丢弃首部空行，符合 preserve_blanks 原意。
     prev_blank = True
+    fence = None
 
     for line in lines:
+        is_fenced, fence = _update_fence_state(line, fence)
+        if is_fenced:
+            output_lines.append(line)
+            prev_blank = False
+            continue
+
         stripped = line.strip()
 
         if re.match(r'^---+$', stripped):
@@ -998,36 +1103,62 @@ def fix_runon_paragraphs(md_text):
         '电力规划设计总院',
         '石油和化学工业规划院',
     }
+    fence_re = re.compile(r'^\s{0,3}(`{3,}|~{3,})')
+    list_item_re = re.compile(r'^(?:[-*+]|\d+[.)])\s+')
+    in_fence = False
+    fence_char = ''
+    fence_len = 0
     i = 0
     while i < len(lines):
-        s = lines[i].strip()
-        if not s:
-            out.append(lines[i])
+        line = lines[i]
+        s = line.strip()
+        # [Bug修复 2026-12-26] 围栏代码块内（含起始/结束围栏）逐行原样保留，绝不与相邻行拼接
+        # （此前 ```bash 会与首行代码粘连成 ```bashpython ...）。
+        fm = fence_re.match(line)
+        if in_fence:
+            out.append(line)
+            if fm and fm.group(1)[0] == fence_char and len(fm.group(1)) >= fence_len and not line[fm.end():].strip():
+                in_fence = False
             i += 1
             continue
-        if s.startswith(('#', '!', '<!--', '◎')) or s in cover_units:
-            out.append(lines[i])
+        if fm:
+            in_fence = True
+            fence_char = fm.group(1)[0]
+            fence_len = len(fm.group(1))
+            out.append(line)
+            i += 1
+            continue
+        if not s:
+            out.append(line)
+            i += 1
+            continue
+        if s.startswith(('#', '!', '<!--', '◎', '\x00FENCE')) or s in cover_units:
+            out.append(line)
             i += 1
             continue
         if i + 1 < len(lines):
             next_s = lines[i + 1].strip()
             protected_next = (
                 not next_s
-                or next_s.startswith(('#', '!', '<!--', '|', '>', '```', '◎'))
+                or next_s.startswith(('#', '!', '<!--', '|', '>', '```', '~~~', '◎', '\x00FENCE'))
                 or next_s in cover_units
+                or list_item_re.match(next_s)
                 or re.match(r'^[①②③④⑤⑥⑦⑧⑨⑩]+(?:\s|$)', next_s)
                 or re.match(r'^图(?:\d+|我国|全球)', next_s)
             )
+            # [Bug修复 2026-12-26] 列表项（- / * / + / 1. / 1)）不与前后行合并，
+            # 避免连续要点被拼接成 "- 第一条- 第二条"。
             protected_current = (
-                re.match(r'^图(?:\d+|我国|全球)', s)
+                list_item_re.match(s)
+                or re.match(r'^图(?:\d+|我国|全球)', s)
                 or re.match(r'^[①②③④⑤⑥⑦⑧⑨⑩]+(?:\s|$)', s)
             )
             if (next_s and not protected_next and not protected_current
                     and not re.search(r'[。！？；：]$', s)):
-                out.append(lines[i].rstrip() + next_s)
+                out.append(line.rstrip() + next_s)
                 i += 2
                 continue
-        out.append(lines[i])
+        out.append(line)
         i += 1
     return '\n'.join(out)
 
@@ -1164,9 +1295,14 @@ def move_page_split_footnotes(md_text):
 def split_body_sentences(md_text):
     """按句末标点拆分长正文，避免整页内容挤成单行。"""
     out = []
+    fence = None
     for line in md_text.split('\n'):
+        is_fenced, fence = _update_fence_state(line, fence)
+        if is_fenced:
+            out.append(line)
+            continue
         stripped = line.strip()
-        if not stripped or stripped.startswith(('#', '!', '<!--', '|', '>', '```', '◎')):
+        if not stripped or stripped.startswith(('#', '!', '<!--', '|', '>', '```', '~~~', '◎', '\x00FENCE')):
             out.append(line)
             continue
         parts = re.split(r'(?<=[。！？；])(?=[^」』）)\]])', stripped)
@@ -1340,7 +1476,13 @@ def normalize_blank_lines(md_text):
     lines = md_text.split('\n')
     out = []
     prev_blank = False
+    fence = None
     for line in lines:
+        is_fenced, fence = _update_fence_state(line, fence)
+        if is_fenced:
+            out.append(line)
+            prev_blank = False
+            continue
         s = line.strip()
         is_blank = not s
         if s.startswith('#') and out and out[-1].strip():

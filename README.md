@@ -99,37 +99,6 @@ omni-md-toolkit convert "扫描件.pdf"     # 第 2 步：重跑即自动合并 
 
 ---
 
-## 在线演示（离线）
-
-打开 [docs/demo.html](docs/demo.html) 即可在浏览器本地体验：拖放或选择 `.txt` / `.md` / `.csv` 文件，
-即时预览转换后的 Markdown 并可下载。全部处理都在浏览器内存中完成，不上传文件、不调用外部接口；
-DOCX / PPTX / PDF / EPUB 等格式请使用 Python CLI。
-
----
-
-## RAG 预处理示例
-
-把一个文件夹的文档批量转成 Markdown，并生成 JSONL 元数据清单（源文件、输出文件、标题、字符数、纯文本长度），
-可直接接分块与向量化流程。示例只用标准库 + 本包，见 [examples/rag_ingest.py](examples/rag_ingest.py)：
-
-```bash
-# 离线演示：自动生成合成样例（.md / .txt / .csv），无需准备文件
-python examples/rag_ingest.py --demo -o ./rag_demo_out
-
-# 转换自己的文档文件夹（--recursive 递归子目录）
-python examples/rag_ingest.py ./docs -o ./rag_out --recursive
-
-# 同时按标题层级分块，输出 chunks.jsonl（--max-chars 默认 1200）
-python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks --max-chars 1200
-```
-
-产物为每个源文件一份同名 `.md`，外加 `manifest.jsonl`（每行一条元数据）。
-加 `--chunks` 后另生成 `chunks.jsonl`：按标题层级分块，每行含 `text`、`heading_path`、`source`、`chunk_index`、`char_count`，
-块长目标不超过 `--max-chars`（默认 1200）；单个代码块、表格或段落本身超长时整体保留，不从中间切断。
-无 H1 标题的表格类文件（如 CSV）可用 `--no-gate` 跳过门禁；演示模式已默认开启。
-
----
-
 ## 核心设计：两段式交付
 
 **第一段（脚本，确定、免费、可复现）** 管版式：合并断行、定标题层级、去页眉页脚、压空行。
@@ -227,6 +196,29 @@ omni-md-toolkit/
 
 ---
 
+## 在线 / 离线浏览器演示
+
+无需安装 Python，直接双击打开 [`docs/demo.html`](docs/demo.html) 即可在浏览器中本地体验 `.csv` / `.txt` / `.md` → Markdown 转换（含表格渲染预览与 `.md` 下载）。单文件零外部依赖，全部处理在本地完成，不上传任何数据。
+
+---
+
+## RAG 预处理示例
+
+仓库附带了一个仅依赖标准库与本包的示例脚本 `examples/rag_ingest.py`，可将整个目录转换为 Markdown，并同步生成 JSONL 元数据清单（含 `source`、`output`、`title`、`char_count`、`plain_text_length`）。加上 `--chunks` 还可按标题层级切分并输出 `chunks.jsonl`（字段：`text`、`heading_path`、`source`、`chunk_index`、`char_count`）：
+
+```bash
+# 离线合成演示（无需准备任何文档）
+python examples/rag_ingest.py --demo
+python examples/rag_ingest.py --demo --chunks --max-chars 1200
+
+# 批量转换指定目录并输出 manifest.jsonl（可选 --chunks 生成 chunks.jsonl）
+python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
+```
+
+单个超过 `--max-chars` 的代码块、表格或段落会整体保留在同一 chunk 中，避免截断语法或词句。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -234,7 +226,7 @@ omni-md-toolkit/
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 71 个测试：入口分发、docx/pptx/pdf/epub 端到端、各工具单测、边界用例
+pytest                       # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
