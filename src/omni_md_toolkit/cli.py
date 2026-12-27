@@ -46,6 +46,7 @@ COMMANDS = {
     "merge": "按顺序合并多个 Markdown（空行分隔，可选目录与标题）",
     "dedupe": "语料近重复检测：SimHash/MinHash 聚类找重复 Markdown（默认只读干跑）",
     "bm25": "内置 BM25 检索：Markdown 语料关键词相关性打分排序（中文 bigram / 英文词）",
+    "readme_parity": "中英文 README 结构对齐检查：缺失标题、顺序与测试总数（--json / --check）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
