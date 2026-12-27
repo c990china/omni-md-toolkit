@@ -286,6 +286,26 @@ omni-md-toolkit merge a.md b.md --toc --title "合集" -o merged.md
 
 ---
 
+## Markdown 结构差异（md_diff）
+
+比较两个 Markdown 文件的结构变化，纯标准库实现，逐行流式读取，围栏代码块内的 `#` 不算标题：
+
+```bash
+python scripts/md_diff.py old.md new.md                 # 人类可读差异报告
+python scripts/md_diff.py old.md new.md --json          # 结构化 JSON
+python scripts/md_diff.py old.md new.md --summary       # 只打印统计行
+python scripts/md_diff.py old.md new.md --exit-code     # 有差异退出码 1（默认 0）
+python scripts/md_diff.py old.md new.md --ignore-whitespace
+omni-md-toolkit md_diff old.md new.md --json
+```
+
+- 解析结构树：标题（层级 + 文本）、段落、代码块（语言 + 内容 SHA-1 哈希）、表格（表头 + 行数）、列表项、链接 / 图片 URL 集合。
+- 报告内容：新增 / 删除 / 移动的标题、段落与列表项改动摘要、代码块增删改、表格列 / 行变化、链接增删。
+- `--json` 输出 `{"headings": {"added", "removed", "moved"}, "text": {...}, "code": {"added", "removed", "modified"}, "tables": {"added", "removed", "modified"}, "links": {"added", "removed"}}`。
+- 边界处理：空文件按空文档正常比较；文件缺失 / 不是文件时输出中文错误并以退出码 `1` 结束；无标题文档只比较其余结构。
+
+---
+
 ## 目录结构
 
 ```
@@ -490,7 +510,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 266 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 281 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
