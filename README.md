@@ -124,6 +124,25 @@ python scripts/media_extract.py image "图目录" --alt-file "alt.txt"   # 图�
 python scripts/ad_clean.py "a.md" --ad-image   # 广告水印清理（图片广告由当前模型看图判断）
 ```
 
+### 反向转换（md → HTML / DOCX）
+
+除了「任意格式 → md」，也可以把整理好的 Markdown 再导出成可分发的 HTML / Word，形成闭环：
+
+```bash
+# Markdown → 自包含单文件 HTML（自动目录、响应式样式、中文字体友好；纯标准库）
+python scripts/md2html.py "报告.md"                        # 生成 报告.html
+python scripts/md2html.py "报告.md" -o "out.html" --title "季度报告"
+python scripts/md2html.py "报告.md" --no-toc --embed-images --css extra.css
+
+# Markdown → Word (.docx)（标题样式、表格、代码块、引用、图片；基于 python-docx）
+python scripts/md2docx.py "报告.md"                        # 生成 报告.docx
+python scripts/md2docx.py "报告.md" -o "out.docx" --font "微软雅黑"
+```
+
+不装包时直接 `python scripts/md2html.py` / `python scripts/md2docx.py`；装包后等价于
+`omni-md-toolkit md2html` / `omni-md-toolkit md2docx`。`--embed-images` 会把本地图片内联为
+base64 data URI，导出单个 HTML 即可分发；输入不存在、空文件或非法 UTF-8 时均以中文提示报错并返回退出码 1。
+
 `标题黑名单.txt` 是**用户可维护的例外清单**：整理器靠启发式猜标题，总有几句正文短句被误升成标题——把它们登记进去，下次重跑就不再误判（比每次手工改产物更彻底）。
 
 ---
@@ -239,7 +258,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 91 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

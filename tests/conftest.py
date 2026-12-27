@@ -15,6 +15,7 @@ ALL_SCRIPTS = [
     "ad_clean", "convert", "doc_to_docx", "docx_merge_table", "docx_pptx_to_md",
     "extract_text_pdf", "fix_tables", "kindle_to_md", "llm_review", "md_lint",
     "md_reorganizer", "media_extract", "ocr_llm", "pipeline",
+    "md2html", "md2docx",
 ]
 
 

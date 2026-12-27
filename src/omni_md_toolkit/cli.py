@@ -29,6 +29,8 @@ COMMANDS = {
     "ocr_llm": "扫描件 / 图片：渲染页面并交作业单，由当前模型看图写稿（不做 OCR）",
     "media_extract": "跨格式图片抽离落盘 + alt 作业单",
     "llm_review": "语义核对作业单：列出需按原文核对的点，交给当前模型处理",
+    "md2html": "反向转换：Markdown → 自包含单文件 HTML（目录 / 表格 / 代码 / 图片内联）",
+    "md2docx": "反向转换：Markdown → Word (.docx)（标题样式 / 表格 / 代码 / 图片）",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
