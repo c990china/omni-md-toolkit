@@ -33,8 +33,11 @@
 import os
 import re
 import sys
+import json
+import time
 import argparse
 import importlib.util
+import contextlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -242,15 +245,17 @@ def postprocess(md, out_path, do_clean, ad_image):
     return md
 
 
-def gate(md_path, src_path):
+def gate(md_path, src_path, quiet=False):
     ml = _load("md_lint")
     argv = [md_path]
     if src_path and os.path.exists(src_path):
         argv += ["--source", src_path]
     saved = sys.argv
     sys.argv = ["md_lint"] + argv
+    redirect = contextlib.redirect_stdout(sys.stderr) if quiet else contextlib.nullcontext()
     try:
-        rc = ml.main()
+        with redirect:
+            rc = ml.main()
     except SystemExit as e:
         rc = e.code if isinstance(e.code, int) else 1
     finally:
@@ -258,13 +263,42 @@ def gate(md_path, src_path):
     return rc
 
 
-def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=False, src_for_loss=None, pdf_engine="extract_text", pages_dir=None, dpi=200, keep_decor=False):
+def _emit_json(src, out_path, rc, started, status, gate_ran=False, gate_passed=None,
+               gate_rc=None, error=None):
+    payload = {
+        "input": str(src),
+        "output": str(out_path),
+        "exit_code": rc,
+        "status": status,
+        "exit_meaning": status,
+        "duration_seconds": round(time.time() - started, 3),
+        "gate": {
+            "ran": gate_ran,
+            "passed": gate_passed,
+            "returncode": gate_rc,
+        },
+        "error": error,
+    }
+    sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=False, src_for_loss=None, pdf_engine="extract_text", pages_dir=None, dpi=200, keep_decor=False, json_output=False):
+    started = time.time()
+    out_path = out or (os.path.splitext(src)[0] + ".md")
+
+    def finish(rc, status, gate_ran=False, gate_passed=None, gate_rc=None, error=None):
+        if json_output:
+            _emit_json(src, out_path, rc, started, status, gate_ran=gate_ran,
+                       gate_passed=gate_passed, gate_rc=gate_rc, error=error)
+        return rc
+
     if not os.path.isfile(src):
         sys.stderr.write("[错误] 源文件不存在或不是文件：%s\n" % src)
-        return 2
+        return finish(2, "error", error="源文件不存在或不是文件：%s" % src)
+
     ext = os.path.splitext(src)[1].lower()
     stem = os.path.splitext(os.path.basename(src))[0]
-    out_path = out or (os.path.splitext(src)[0] + ".md")
     base_dir = os.path.dirname(os.path.abspath(out_path))
     # 资源目录名去掉尾随空格/点：Windows 不允许，否则目录能建但里面任何文件都写不进去
     # （Errno 2，只表现为「图片静默丢失」，极难排查；实测书名「目的与利润(精校本) .azw3」触发）
@@ -284,7 +318,7 @@ def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=Fa
         kind = "scan" if SCAN_EXTS[ext] == "pdf" else "img"
     else:
         sys.stderr.write("[错误] 不支持的扩展名：%s\n" % ext)
-        return 2
+        return finish(2, "error", error="不支持的扩展名：%s" % ext)
 
     if kind in ("scan", "img"):
         route = "扫描型(由当前模型看图识别)"
@@ -300,7 +334,7 @@ def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=Fa
             sys.stderr.write("[待接手] 本次未产出最终 MD —— 扫描件需要视觉能力。\n")
             sys.stderr.write("[待接手] 请按上面的作业单逐页识别，然后**重新运行本命令**，"
                              "即会自动合并并继续流水线。\n")
-            return 3
+            return finish(3, "need_model")
     else:
         md = convert_text(src, out_path, assets_dir, pdf_engine=pdf_engine, keep_decor=keep_decor)
 
@@ -313,7 +347,7 @@ def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=Fa
         except Exception as e:
             sys.stderr.write("[错误] 版式自整理失败：%s\n" % e)
             sys.stderr.write("[错误] 为遵守「产物必须已自整理」，本次不写盘；请修复后重跑。\n")
-            return 1
+            return finish(1, "failed", gate_ran=False, error="版式自整理失败：%s" % e)
     else:
         md2 = md
     with open(out_path, "w", encoding="utf-8") as f:
@@ -330,7 +364,8 @@ def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=Fa
         sys.stderr.write("[错误] 可能原因：源文件本身无内容、该格式无可提取文字（扫描件需视觉识别）、"
                          "或解析器不支持该变体。\n")
         sys.stderr.write("[错误] 请检查源文件后重跑；本次不视为成功。\n")
-        return 1
+        return finish(1, "failed", gate_ran=False,
+                      error="转换产物无有效内容（%d 字符，均为空白）" % len(_delivered))
 
     gate_rc = 0
     if do_gate:
@@ -341,20 +376,24 @@ def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=Fa
         loss_src = src_for_loss or (src if ext in (
             ".docx", ".doc", ".pdf", ".txt",
             ".azw3", ".mobi", ".kf8", ".epub") else None)
-        gate_rc = gate(clean_path, loss_src)
+        gate_rc = gate(clean_path, loss_src, quiet=json_output)
 
     if gate_rc == 1:
         sys.stderr.write("[门禁拦截] 存在 E 级问题，产物未通过质检：%s\n" % clean_path)
         sys.stderr.write("[门禁拦截] 请先按上方清单修复后重跑；不要直接交付该文件。\n")
-        return 1
+        return finish(1, "failed", gate_ran=True, gate_passed=False, gate_rc=gate_rc,
+                      error="门禁拦截：存在 E 级问题")
     if gate_rc == 3:
         sys.stderr.write("[门禁不可信] md_lint 运行错误（rc=3），本次未完成质检：%s\n" % clean_path)
         sys.stderr.write("[门禁不可信] 请单独运行 md_lint.py 复核后再交付。\n")
-        return 1
+        return finish(1, "gate_untrusted", gate_ran=True, gate_passed=False, gate_rc=gate_rc,
+                      error="门禁不可信：md_lint 运行错误（rc=3）")
 
     sys.stderr.write("[完成] 交付：%s%s\n"
                      % (clean_path, "（仅有 W 级告警，未拦截）" if gate_rc == 2 else ""))
-    return 0
+    return finish(0, "success", gate_ran=bool(do_gate),
+                  gate_passed=(gate_rc in (0, 2)) if do_gate else None,
+                  gate_rc=gate_rc if do_gate else None)
 
 
 def main():
@@ -373,12 +412,17 @@ def main():
     ap.add_argument("--keep-decor", action="store_true",
                     help="电子书：保留章首装饰小图（默认剔除）")
     ap.add_argument("--source", default=None, help="原文件（用于字符级多重集比对）")
+    ap.add_argument("--json", dest="json_output", action="store_true",
+                    help="stdout 只输出一行机器可读 JSON，人类日志走 stderr")
     a = ap.parse_args()
 
     return run(a.src, a.output, a.assets_dir, not a.no_clean, not a.no_gate, a.ad_image,
                a.source, pdf_engine=a.pdf_engine,
-               pages_dir=a.pages_dir, dpi=a.dpi, keep_decor=a.keep_decor)
+               pages_dir=a.pages_dir, dpi=a.dpi, keep_decor=a.keep_decor,
+               json_output=a.json_output)
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
+

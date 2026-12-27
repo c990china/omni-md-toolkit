@@ -147,6 +147,73 @@ base64 data URI，导出单个 HTML 即可分发；输入不存在、空文件�
 
 ---
 
+## 开发体验与分发
+
+### 环境自检 doctor
+
+装完先跑一次自检，确认 Python 版本（3.10–3.14）、关键依赖（markitdown / python-docx / python-pptx / PyMuPDF / pandas / openpyxl / bs4 / lxml / mobi）、markitdown 版本、Windows Word COM 与当前目录可写性：
+
+```bash
+omni-md-toolkit doctor
+omni-md-toolkit doctor --json    # 结构化结果，便于 CI 或脚本判断
+```
+
+输出 PASS / WARN / FAIL 表格并附修复命令；有 FAIL 退出码 1，仅 WARN 退出码 0。
+
+Shell 补全可直接生成（枚举全部子命令，无副作用）：
+
+```bash
+omni-md-toolkit completion bash >> ~/.bashrc
+omni-md-toolkit completion zsh > ~/.zfunc/_omni-md-toolkit
+omni-md-toolkit completion powershell | Out-File -Append $PROFILE
+```
+
+### 脚本化调用（--json）
+
+`convert` 与 `pipeline` 加 `--json` 后，**stdout 只输出一行 JSON**，人类可读日志全部走 stderr，默认人类输出不变：
+
+```bash
+omni-md-toolkit convert "报告.docx" --json
+omni-md-toolkit pipeline "./待处理文档" --out ./out --json
+```
+
+JSON 摘要包含输入、输出 `.md` 路径、退出码与含义、耗时、门禁是否通过、错误信息（pipeline 还含逐文件报告与统计）。退出码语义保持：0 成功 / 1 失败 / 2 待模型接手 / 3 门禁不可信。
+
+### 并发批处理（--jobs）
+
+`pipeline` 默认单线程；`--jobs N` 用线程池并发转换多个文件，报告与 JSON 汇总顺序仍与单线程一致，失败项线程安全收集：
+
+```bash
+omni-md-toolkit pipeline "./待处理文档" --jobs 4
+omni-md-toolkit pipeline "./待处理文档" --jobs 4 --fail-fast   # 遇到首个失败即停止
+```
+
+### Docker
+
+仓库提供 `Dockerfile`（`python:3.12-slim`，非 root 运行，入口为 `omni-md-toolkit`）与 `.dockerignore`：
+
+```bash
+docker build -t omni-md-toolkit .
+docker run --rm -v "${PWD}:/work" omni-md-toolkit convert "报告.docx"
+docker run --rm -v "${PWD}:/work" omni-md-toolkit doctor
+```
+
+挂载目录需对容器内非 root 用户可写（Linux 下可加 `--user "$(id -u):$(id -g)"`）。
+
+### GitHub Actions 中调用
+
+在 workflow 里安装后直接作为命令行或 python 模块调用：
+
+```yaml
+- uses: actions/setup-python@v7
+  with:
+    python-version: "3.12"
+- run: python -m pip install omni-md-toolkit
+- run: omni-md-toolkit doctor --json
+- run: omni-md-toolkit pipeline ./docs --out ./md_out --jobs 2 --json
+```
+
+---
 ## 目录结构
 
 ```
@@ -258,7 +325,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 134 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
+pytest                       # 147 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
@@ -270,3 +337,4 @@ ruff check src scripts tests
 
 第三方组件各自遵循其上游许可；其中 PyMuPDF 为 AGPL-3.0 与商业双许可，
 如在闭源商业产品中使用，请自行评估其商业授权要求。
+
