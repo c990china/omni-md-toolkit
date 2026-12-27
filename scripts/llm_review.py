@@ -19,10 +19,13 @@
 用法:
   python scripts/llm_review.py "<源文件>" [--md "<已整理.md>"]
   python scripts/llm_review.py "<源文件>" --out-list "<清单.txt>"
+  python scripts/llm_review.py "<源文件>" --rules-file rules.txt --preset strict
+  python scripts/llm_review.py "<源文件>" --format json --dry-run
 """
 import os
 import re
 import sys
+import json
 import argparse
 import importlib.util
 
@@ -37,6 +40,45 @@ except Exception:
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MIN_BLOCK = 12          # 少于这么多字的原文块不参与「存在性」比对（噪声太大）
+
+RULE_IDS = ("missing", "tables", "headings", "images")
+
+PRESET_TEMPLATES = {
+    "default": """[语义核对] 第一段（规则整理）已完成，下面是**需要按原文核对**的点
+  原文: {source}
+  已整理 MD: {md}
+
+  ▶ 请由**你（当前模型）**打开原文（必要时把 PDF/图片页面渲染出来看图），逐条核对后
+     用你的理解修正上面这个 md；本脚本**不做语义判断、不调用任何模型**。
+
+{issues}
+
+  ★ 修正原则：**以原文为准**。原文没有的，不要凭印象添加；原文有的，补回原样。
+     改完可用 md_lint.py --source "<源文件>" 复检。
+  共 {total} 处待核对。""",
+    "strict": """[语义核对·严格] 第一段（规则整理）已完成；以下每一项都按「必须逐条核对」处理
+  原文: {source}
+  已整理 MD: {md}
+
+  判定口径（strict）：宁严勿松——整段存在性、表格列数与分隔行、标题层级与假标题、
+  图片断链与 alt，一律回到原文逐项确认，不确定的也先标出待核对，不得跳过。
+
+{issues}
+
+  共 {total} 处待核对（strict：全部视为必须处理项）。
+  ★ 修正原则：**以原文为准**，改完用 md_lint.py --source "<源文件>" 复检。""",
+    "rag": """[语义核对·RAG 分块友好性] 第一段（规则整理）已完成；请优先检查影响分块与检索的问题
+  原文: {source}
+  已整理 MD: {md}
+
+  关注点（rag）：标题层级是否连续、段落是否过碎或过长、表格是否可独立成块、
+  图片引用与 alt 是否可用于检索；本脚本仍不调用任何模型、不联网。
+
+{issues}
+
+  共 {total} 处待核对（rag：优先处理影响分块检索的问题）。
+  ★ 修正原则：**以原文为准**，改完用 md_lint.py --source "<源文件>" 复检。""",
+}
 
 
 def _find_script(name):
@@ -226,6 +268,104 @@ def check_images(md_text, md_path):
     return broken, noalt
 
 
+# ================= 配置与结构化作业单 =================
+
+def load_rules(path):
+    """读取规则清单：每行一个规则 id，# 开头为注释，空行忽略。"""
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = f.read()
+    except OSError as e:
+        return None, "无法读取规则文件：%s" % e
+    rules = []
+    for lineno, line in enumerate(raw.splitlines(), 1):
+        item = line.strip()
+        if not item or item.startswith("#"):
+            continue
+        if item not in RULE_IDS:
+            return None, "未知规则 id：%r（第 %d 行；可选：%s）" % (
+                item, lineno, ", ".join(RULE_IDS))
+        if item not in rules:
+            rules.append(item)
+    return rules, None
+
+
+def load_template_file(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read(), None
+    except OSError as e:
+        return None, "无法读取模板文件：%s" % e
+
+
+def build_issues(missing, tables, heads, broken, noalt, max_each):
+    issues = []
+    for b in missing:
+        issues.append({
+            "rule": "missing",
+            "severity": "error",
+            "line": 0,
+            "message": "疑似缺失的原文内容：%s" % b[:100].replace("\n", " "),
+            "suggestion": "请对照原文确认：是真丢了（补回），还是仅被换行/改写（无需处理）。",
+        })
+    for msg, ln in tables[:max_each]:
+        issues.append({
+            "rule": "tables",
+            "severity": "warning",
+            "line": ln,
+            "message": msg,
+            "suggestion": "请按原文表格重建；也可先用 fix_tables.py 做规则级修复。",
+        })
+    for msg, ln in heads[:max_each]:
+        issues.append({
+            "rule": "headings",
+            "severity": "warning",
+            "line": ln,
+            "message": msg,
+            "suggestion": "请按原文标题层级修正（假标题降为正文，缺失标题补回）。",
+        })
+    for ln, s in broken[:max_each]:
+        issues.append({
+            "rule": "images",
+            "severity": "error",
+            "line": ln,
+            "message": "图片断链：%s" % s,
+            "suggestion": "请补回图片文件或修正引用路径。",
+        })
+    for ln, s in noalt[:max_each]:
+        issues.append({
+            "rule": "images",
+            "severity": "info",
+            "line": ln,
+            "message": "图片 alt 缺失/占位：%s" % s,
+            "suggestion": "请补充有意义的 alt（可用 media_extract --recognize 出作业单）。",
+        })
+    return issues
+
+
+def render_issue_lines(issues):
+    if not issues:
+        return "  （未发现待核对项）"
+    out = []
+    for it in issues:
+        loc = ("第 %s 行" % it["line"]) if it["line"] else "全文"
+        out.append("  - [%s | %s | %s] %s" % (
+            it["rule"], it["severity"], loc, it["message"]))
+        if it["suggestion"]:
+            out.append("    → %s" % it["suggestion"])
+    return "\n".join(out)
+
+
+def render_template(template, src, md_path, issues, summary):
+    values = {
+        "{source}": os.path.abspath(src),
+        "{md}": os.path.abspath(md_path),
+        "{issues}": render_issue_lines(issues),
+        "{total}": str(summary["total"]),
+    }
+    return re.sub(r"\{(?:source|md|issues|total)\}", lambda m: values[m.group(0)], template)
+
+
 # ================= 作业单 =================
 
 def build_handoff(src, md_path, missing, n_missing, tables, heads, broken, noalt,
@@ -290,7 +430,39 @@ def main():
     ap.add_argument("--md", default=None, help="已整理的 MD（默认取与源文件同名的 <基名>.md）")
     ap.add_argument("--out-list", default=None, help="把作业单另存为该文件（默认只打印，不落盘）")
     ap.add_argument("--max", type=int, default=30, help="每类最多列几条（默认 30）")
+    ap.add_argument("--rules-file", default=None,
+                    help="自定义检查项清单（每行 missing/tables/headings/images，替换默认四类）")
+    ap.add_argument("--template-file", default=None,
+                    help="自定义本地文本模板（支持 {source} {md} {issues} {total}）")
+    ap.add_argument("--preset", default=None,
+                    help="内置本地模板：default / strict / rag（仅影响文本作业单）")
+    ap.add_argument("--format", choices=("text", "json"), default="text",
+                    help="输出格式：text（默认，stderr 人读文本）或 json（stdout）")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="只渲染并打印作业单，不写 --out-list、不改任何文件")
     a = ap.parse_args()
+
+    if a.preset is not None and a.preset not in PRESET_TEMPLATES:
+        sys.stderr.write("[错误] 未知 preset：%s（可选：%s）\n" % (
+            a.preset, ", ".join(PRESET_TEMPLATES)))
+        return 1
+    if a.template_file and a.preset:
+        sys.stderr.write("[错误] --template-file 与 --preset 不能同时指定\n")
+        return 1
+
+    rules = list(RULE_IDS)
+    if a.rules_file:
+        rules, err = load_rules(a.rules_file)
+        if err:
+            sys.stderr.write("[错误] %s\n" % err)
+            return 1
+
+    template = None
+    if a.template_file:
+        template, err = load_template_file(a.template_file)
+        if err:
+            sys.stderr.write("[错误] %s\n" % err)
+            return 1
 
     src = os.path.abspath(a.src)
     if not os.path.exists(src):
@@ -317,25 +489,56 @@ def main():
         sys.stderr.write("[错误] 读不到原文内容：%s\n" % (block_note or "未知原因"))
         return 1
 
-    missing, n_missing = check_missing(blocks, md_norm, ml, a.max)
-    tables = check_tables(md_text)
-    heads = check_headings(md_text)
-    broken, noalt = check_images(md_text, md_path)
+    missing, n_missing = ([], 0)
+    if "missing" in rules:
+        missing, n_missing = check_missing(blocks, md_norm, ml, a.max)
+    tables = check_tables(md_text) if "tables" in rules else []
+    heads = check_headings(md_text) if "headings" in rules else []
+    broken, noalt = check_images(md_text, md_path) if "images" in rules else ([], [])
 
-    text = build_handoff(src, md_path, missing, n_missing, tables, heads, broken, noalt,
-                         block_note, a.max)
+    summary = {
+        "missing": n_missing,
+        "tables": len(tables),
+        "headings": len(heads),
+        "images": len(broken) + len(noalt),
+        "total": n_missing + len(tables) + len(heads) + len(broken) + len(noalt),
+    }
+    issues = build_issues(missing, tables, heads, broken, noalt, a.max)
 
-    if a.out_list:
+    if template is not None:
+        text = render_template(template, src, md_path, issues, summary)
+    elif a.preset:
+        text = render_template(PRESET_TEMPLATES[a.preset], src, md_path, issues, summary)
+    elif a.rules_file:
+        text = render_template(PRESET_TEMPLATES["default"], src, md_path, issues, summary)
+    else:
+        text = build_handoff(src, md_path, missing, n_missing, tables, heads, broken, noalt,
+                             block_note, a.max)
+
+    if a.out_list and not a.dry_run:
         with open(a.out_list, "w", encoding="utf-8", newline="") as f:
             f.write(text + "\n")
         sys.stderr.write("[核对] 作业单已写入：%s\n" % os.path.abspath(a.out_list))
-    sys.stderr.write(text + "\n")
+    elif a.out_list and a.dry_run:
+        sys.stderr.write("[核对] --dry-run：不写入 %s\n" % os.path.abspath(a.out_list))
 
-    total = n_missing + len(tables) + len(heads) + len(broken) + len(noalt)
-    if total == 0:
-        sys.stderr.write("[核对] 未发现待核对项。\n")
+    if a.format == "json":
+        payload = {
+            "source": os.path.abspath(src),
+            "md": os.path.abspath(md_path),
+            "issues": issues,
+            "summary": summary,
+        }
+        sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+    else:
+        sys.stderr.write(text + "\n")
+
+    if summary["total"] == 0:
+        if a.format != "json":
+            sys.stderr.write("[核对] 未发现待核对项。\n")
         return 0
-    sys.stderr.write("[核对] 共 %d 处待核对 —— 请由当前模型按原文处理。\n" % total)
+    if a.format != "json":
+        sys.stderr.write("[核对] 共 %d 处待核对 —— 请由当前模型按原文处理。\n" % summary["total"])
     return 2          # 2 = 待当前模型接手（不是失败）
 
 

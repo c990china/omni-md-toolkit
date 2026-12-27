@@ -120,6 +120,21 @@ omni-md-toolkit convert "扫描件.pdf"     # 第 2 步：重跑即自动合并 
 python scripts/llm_review.py "源文件.docx"
 ```
 
+`llm_review.py` 仍是**离线作业单**：只做原文块与已整理 MD 的比对，不调用模型、不联网、无提示词与响应解析。作业单本身可配置：
+
+```bash
+python scripts/llm_review.py "源文件.docx" --rules-file rules.txt
+python scripts/llm_review.py "源文件.docx" --template-file tpl.txt
+python scripts/llm_review.py "源文件.docx" --preset strict          # default | strict | rag
+python scripts/llm_review.py "源文件.docx" --format json            # stdout 输出结构化 JSON
+python scripts/llm_review.py "源文件.docx" --out-list list.txt --dry-run
+```
+
+- `--rules-file PATH`：自定义检查项清单（每行一个 id：`missing` / `tables` / `headings` / `images`，`#` 开头为注释、空行忽略），替换默认四类检查；未知 id 报错退出码 1。
+- `--template-file PATH`：本地文本模板，支持 `{source}`、`{md}`、`{issues}`、`{total}` 占位符（缺失占位符不报错）；`--preset default|strict|rag` 内置三套本地模板（strict 判定更严，rag 侧重分块友好性提示）。模板只影响文本作业单，`--format json` 不受影响。
+- `--format json`：stdout 输出 `{source, md, issues:[{rule, severity, line, message, suggestion}], summary:{missing, tables, headings, images, total}}`；默认文本作业单仍打印到 stderr。退出码语义不变：0 = 未发现待核对项，2 = 有待核对项，1 = 出错。
+- `--dry-run`：只渲染并打印作业单到 stderr，不写 `--out-list`、不改任何文件；`--out-list` 写入的仍是渲染后的文本作业单。
+
 顺序不能反：模型在乱稿上改完，随后那次整理会把刚改对的东西又推翻一遍。
 
 ---
@@ -365,7 +380,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 185 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 199 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
