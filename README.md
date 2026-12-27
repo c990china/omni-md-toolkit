@@ -159,7 +159,7 @@ omni-md-toolkit/
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
 │   └── llm_review.py         # 语义核对作业单（第二段入口）
-└── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
+└── tests/                   # pytest：入口分发 + 端到端 + 各工具单测 + hypothesis 属性测试 + golden 快照
 ```
 
 ---
@@ -225,9 +225,11 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 （涉及隐私的文档请先做脱敏）。改代码请看[贡献指南](CONTRIBUTING.md)：
 
 ```bash
-pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff / hypothesis / mypy
+pytest                       # 85 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块、属性测试与 golden 快照
 ruff check src scripts tests
+mypy src                     # 类型检查（宽松起步，仅检查 src/）
+pytest --update-snapshots    # 有意调整输出时重写 tests/snapshots/ golden 快照
 ```
 
 ---
