@@ -19,9 +19,16 @@ cd omni-md-toolkit
 python -m venv .venv && .venv/Scripts/activate      # macOS / Linux: source .venv/bin/activate
 pip install -e ".[dev]"                              # 依赖较重（markitdown[all]、pandas、PyMuPDF…），首次安装需要几分钟
 
-pytest                                  # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                                  # 85 个测试：入口分发、端到端、边界用例、RAG 分块、属性测试与 golden 快照
 ruff check src scripts tests            # 静态检查（只查语法错误与未使用/未定义的名字）
+mypy src                                # 类型检查（宽松起步：ignore_missing_imports，仅检查 src/）
+pytest --update-snapshots               # 有意调整输出时重写 tests/snapshots/ 下的 golden 快照
 ```
+
+- **属性测试**（`tests/test_properties.py`，hypothesis）：覆盖 md_reorganizer 幂等与内容不丢、md2html 转义安全、RAG 分块字符覆盖无洞。
+  Hypothesis property tests cover reorganizer idempotency/content preservation, md2html escaping, and lossless chunk coverage.
+- **golden 快照**（`tests/snapshots/`，`tests/test_snapshots.py`）：合成样例 `basic.md` 的 reorganizer / chunk / md2html / md2docx 期望输出；修改输出前先确认变更是否有意，再用 `--update-snapshots` 更新。
+  Golden snapshots pin reorganizer / chunk / md2html / md2docx output for the synthetic `basic.md`; refresh them with `--update-snapshots` only for intended changes.
 
 用 uv 装依赖时要加 `--prerelease allow`：`markitdown[all]` 依赖一个预发布版的 `azure-ai-contentunderstanding`，uv 默认不放行，pip 则会自动放行。
 When installing with uv, add `--prerelease allow`: `markitdown[all]` depends on a pre-release of `azure-ai-contentunderstanding`, which uv refuses by default (pip allows it).
@@ -57,7 +64,7 @@ When installing with uv, add `--prerelease allow`: `markitdown[all]` depends on 
 ```
 src/omni_md_toolkit/cli.py     命令行入口：子命令 → 对应脚本（参数、退出码原样透传）
 scripts/                       14 个独立脚本：转换、整理、门禁、修复
-tests/                         pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
+tests/                         pytest：入口分发 + 端到端 + 各工具单测 + hypothesis 属性测试 + golden 快照
 docs/版式自整理规范.md           排版目标态 + 34 条门禁规则表
 SKILL.md                       给 AI 助手用的流程说明
 标题黑名单.txt                   用户维护的「不得提升为标题」清单

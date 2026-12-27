@@ -166,3 +166,12 @@ def sample_pdf(tmp_path):
 @pytest.fixture
 def sample_epub(tmp_path):
     return make_epub(tmp_path / "book.epub")
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--update-snapshots",
+        action="store_true",
+        default=False,
+        help="用当前输出重写 tests/snapshots/ 下的 golden 快照",
+    )

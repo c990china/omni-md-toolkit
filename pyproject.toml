@@ -62,7 +62,7 @@ omni-md-toolkit = "omni_md_toolkit.cli:main"
 omdt = "omni_md_toolkit.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.6"]
+dev = ["pytest>=7", "ruff>=0.6", "hypothesis>=6", "mypy>=1.10"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/omni_md_toolkit"]
@@ -92,6 +92,16 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+follow_imports = "silent"
+# 宽松起步：先保证 `mypy src` 通过，再逐步收紧
+check_untyped_defs = false
+disallow_untyped_defs = false
 
 [tool.ruff]
 target-version = "py310"
