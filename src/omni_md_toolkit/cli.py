@@ -33,7 +33,11 @@ COMMANDS = {
     "md2docx": "反向转换：Markdown → Word (.docx)（标题样式 / 表格 / 代码 / 图片）",
     "doctor": "环境自检：Python 版本、关键依赖、Word COM、目录可写性（--json 机器可读）",
     "completion": "生成 Shell 补全脚本（bash / zsh / powershell）",
+    "eval_retrieval": "检索评估：内置 substring/lexical 基线检索器，输出 hit@k / recall@k / MRR / NDCG@k",
 }
+
+# 子命令别名 -> 脚本名（如 `eval` 指向 scripts/eval_retrieval.py）
+_SCRIPT_ALIASES = {"eval": "eval_retrieval"}
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
 
@@ -95,7 +99,8 @@ def main(argv=None):
     )
     parser.add_argument("--version", action="version",
                         version="omni-md-toolkit " + __version__)
-    parser.add_argument("command", choices=[*COMMANDS, "list"], metavar="command",
+    parser.add_argument("command", choices=[*COMMANDS, *_SCRIPT_ALIASES, "list"],
+                        metavar="command",
                         help="子命令（见下方列表；list 列出全部子命令）")
     parser.add_argument("args", nargs=argparse.REMAINDER, metavar="...",
                         help="透传给子命令的参数")
@@ -107,8 +112,9 @@ def main(argv=None):
             print(f"{name:<{width}}  {desc}")
         return 0
 
+    script_name = _SCRIPT_ALIASES.get(ns.command, ns.command)
     try:
-        script = scripts_dir() / (ns.command + ".py")
+        script = scripts_dir() / (script_name + ".py")
     except FileNotFoundError as exc:
         sys.stderr.write(f"[错误] {exc}\n")
         return 1

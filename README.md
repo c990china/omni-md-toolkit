@@ -318,6 +318,34 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ---
 
+## 检索评估（eval）
+
+给「Markdown 分块 / 检索」提供可量化的质量评估，纯标准库、无外部依赖：
+
+```bash
+# 默认用 substring 基线检索器，打印人读表格
+omni-md-toolkit eval --corpus ./docs --gold gold.jsonl --k 5
+
+# 换成 TF-IDF（英文按词、中文按 2-gram），输出机器可读 JSON
+omni-md-toolkit eval --corpus ./docs --gold gold.jsonl --retriever lexical --k 5 --json
+# 等价于直接跑独立脚本
+python scripts/eval_retrieval.py --corpus ./docs --gold gold.jsonl --retriever lexical --k 5 --json
+```
+
+`gold.jsonl` 每行一条查询，支持相对路径 `relevant` 或直接给 id 的 `relevant_ids`：
+
+```json
+{"query": "检索评估", "relevant": ["guides/eval.md"]}
+{"query": "TF-IDF", "relevant_ids": ["guides/tfidf.md"]}
+```
+
+- 检索器：`substring` = 查询词在文件中的出现次数排序；`lexical` = 简单 TF-IDF。
+- 指标：`hit@k`、`recall@k`、`mrr`、`ndcg@k`（见 `src/omni_md_toolkit/eval_metrics.py`，均为纯函数）。
+- `--json` 输出 `{"queries": [...], "summary": {"hit@k", "recall@k", "mrr", "ndcg@k"}}`。
+- 边界：gold 为空、查询无命中、语料为空、相对路径找不到均干净处理或计 0，不会崩溃。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -325,7 +353,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 147 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
+pytest                       # 171 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块、检索评估与各工具单测
 ruff check src scripts tests
 ```
 
