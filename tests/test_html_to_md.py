@@ -1,4 +1,5 @@
 """HTML → Markdown：元素映射、正文抽取、编码与边界用例。"""
+import os
 import subprocess
 import sys
 
@@ -177,7 +178,9 @@ def test_large_attribute_value_is_preserved():
 # ---------------------------------------------------------------- CLI 与编码
 
 def _run_cli(*args, stdin=None):
-    env = {"PYTHONIOENCODING": "utf-8"}
+    # 必须保留 SYSTEMROOT 等系统环境变量：Windows 上清空环境会让解释器拿不到随机数而启动失败
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("PYTHON")}
+    env["PYTHONIOENCODING"] = "utf-8"
     return subprocess.run(
         [sys.executable, str(HTML_TO_MD), *args],
         input=stdin, capture_output=True, cwd=str(REPO_ROOT), env=env, check=False)
