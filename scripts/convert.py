@@ -259,6 +259,9 @@ def gate(md_path, src_path):
 
 
 def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=False, src_for_loss=None, pdf_engine="extract_text", pages_dir=None, dpi=200, keep_decor=False):
+    if not os.path.isfile(src):
+        sys.stderr.write("[错误] 源文件不存在或不是文件：%s\n" % src)
+        return 2
     ext = os.path.splitext(src)[1].lower()
     stem = os.path.splitext(os.path.basename(src))[0]
     out_path = out or (os.path.splitext(src)[0] + ".md")
