@@ -261,6 +261,28 @@ python scripts/corpus_stats.py --dir ./docs --chunk-preview --chunk-max-chars 12
 `--chunk-preview` 在发现分块内核（如 `scripts/chunking.py`）时对抽样文件试分块，报告平均块字符 / 估算 token 与 oversize 块数；内核不存在时优雅降级并说明原因。
 
 安装包后同样可用 `omni-md-toolkit corpus_stats --dir ./docs`。
+## md 整理工具（toc / split / merge）
+
+给整理好的 Markdown 提供轻量结构化工具，纯标准库实现，每个脚本既可独立运行也可作为子命令调用：
+
+```bash
+# 生成目录（GitHub 风格锚点，支持 --depth / --prefix / --ordered）
+python scripts/toc_md.py "长文.md" -o toc.md
+omni-md-toolkit toc "长文.md" --depth 2 --ordered
+
+# 按标题拆分（默认 h2，前置内容写入 _front.md，--index 生成目录，--overwrite 才覆盖）
+python scripts/split_md.py "长文.md" --dir out --index
+omni-md-toolkit split "长文.md" --dir out --by h3
+
+# 按顺序合并（空行分隔，可选前置目录与标题说明行）
+python scripts/merge_md.py a.md b.md -o merged.md
+omni-md-toolkit merge a.md b.md --toc --title "合集" -o merged.md
+```
+
+- `toc`：扫描 `#` / `##` / `###`（可用 `--depth` 调整），锚点与 GitHub 渲染一致（保留中文/字母/数字，去空格与标点，重复标题自动追加 `-1`）。
+- `split`：按指定标题级别拆分，文件名取标题 slug；围栏代码块与表格里的 `#` 不会误切；已存在文件默认不覆盖。
+- `merge`：按给定顺序拼接多个文件，块间空行分隔；`--toc` 复用目录逻辑，`--title` 生成 `# 标题` 与说明行。
+- 输入文件不存在、为空或解析失败时输出中文错误并以退出码 `1` 结束。
 
 ---
 
@@ -406,8 +428,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 208 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
-
+pytest                       # 226 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
