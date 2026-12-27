@@ -460,6 +460,29 @@ omni-md-toolkit ingest --dir "语料目录" --json
 
 ---
 
+## BM25 检索（bm25）
+
+内置无第三方依赖的 BM25 关键词检索（纯标准库），对 Markdown 语料做相关性打分排序，可配合上面的 chunk 做 RAG 召回。英文按 `\w+` 小写切词，中文默认按字符 bigram 切分（无需 jieba），也可用 `--tokenizer word` 切换为整词切分。
+
+```bash
+# 递归检索目录（.md / .markdown），输出 rank / score / file:line / snippet
+python scripts/bm25_search.py --dir ./docs --query "中文检索 关键词" --top 5
+
+# 单文件 + 结构化 JSON 输出
+python scripts/bm25_search.py "a.md" --query "BM25 ranking" --json
+
+# 持久化索引并复用
+python scripts/bm25_search.py --dir ./docs --index idx.json
+python scripts/bm25_search.py --load idx.json --query "中文检索"
+
+# 等价子命令写法
+omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
+```
+
+空查询、无命中、空目录均干净返回（退出码 0，结果为空）；参数或输入错误退出码 2。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -467,7 +490,7 @@ omni-md-toolkit ingest --dir "语料目录" --json
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 254 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 266 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
