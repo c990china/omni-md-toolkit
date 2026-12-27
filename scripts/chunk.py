@@ -6,6 +6,7 @@
     python scripts/chunk.py input.md -o chunks.jsonl --strategy heading --max-chars 2000
     python scripts/chunk.py input.md -o chunks.jsonl --meta meta.json --source report.md
     python scripts/chunk.py input.md --strategy token --max-tokens 400 --overlap-tokens 40
+    python scripts/chunk.py input.md --tokenizer jieba   # 已安装 jieba 时按中文词边界断块
 
 退出码：0 成功；1 输入/输出错误（文件不存在、非法 UTF-8、参数非法等），中文报错不直出 traceback。
 """
@@ -48,6 +49,8 @@ def build_parser():
                    help="允许拆分表格（默认保护表格不被切开）")
     p.add_argument("--no-keep-code", dest="keep_code", action="store_false",
                    help="允许拆分围栏代码块（默认保护代码块不被切开）")
+    p.add_argument("--tokenizer", default="heuristic", choices=["heuristic", "jieba"],
+                   help="中文分词/断块方式：heuristic（默认，纯标准库启发式）/ jieba（词边界，需已安装 jieba）")
     p.add_argument("--meta", default=None, help="输出统计与覆盖校验 JSON 的路径")
     p.add_argument("--source", default=None, help="写入每个 chunk 的 source 字段（来源路径）")
     p.set_defaults(keep_tables=True, keep_code=True)
@@ -92,6 +95,7 @@ def main(argv=None):
             overlap_tokens=args.overlap_tokens,
             keep_tables=args.keep_tables,
             keep_code=args.keep_code,
+            tokenizer=args.tokenizer,
         )
     except ValueError as exc:
         return _die(str(exc))

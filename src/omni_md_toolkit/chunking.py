@@ -18,6 +18,16 @@
 * ``chars``：按字符窗口 + ``overlap_chars`` 滑动切分（仍遵守结构安全边界）。
 * ``token``：按近似 token 上限 ``max_tokens`` 切分，重叠取 ``overlap_tokens``；
   内部换算为等价字符预算 ``max_tokens * 4``，以保证近似 token 不超上限。
+
+中文（CJK）感知断块：
+
+* 切分点优先落在句末标点（。！？；…）、段落/换行、列表项边界，其次是中文逗号等
+  标点或英文空白；英文仍按词/空格边界，不在英文单词中间断开。
+* 默认（``tokenizer="heuristic"``）在纯标准库下工作：CJK 连续串只在标点/换行/
+  中英交界处断，**不会从中文词中间硬切**；仅当一段 CJK 连续串超过上限且窗口内
+  没有任何标点/空白可断时，才退化为字符硬切（见 ``_snap_end_cjk`` 注释）。
+* 若环境已安装 jieba（``import jieba`` 成功），可用 ``tokenizer="jieba"`` 按词边界
+  断句；未安装时选择 ``jieba`` 会给出明确的 ``ValueError``，不硬依赖 jieba。
 """
 from __future__ import annotations
 
@@ -37,6 +47,123 @@ __all__ = [
 _HEADING_RE = re.compile(r"^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$")
 _FENCE_OPEN_RE = re.compile(r"^\s{0,3}(`{3,}|~{3,})(.*)$")
 _LIST_ITEM_RE = re.compile(r"^\s{0,3}(?:[-*+]|\d+[.)])\s+")
+
+# CJK 相关字符集合（用于启发式断句；不依赖 jieba）
+_SENTENCE_END = set("。！？；…")
+_SECONDARY_PUNCT = set("，、：,;:、」』）》】”’")
+_CLOSING_AFTER_SENTENCE = set("」』）》】”’\"')")
+_CJK_RANGES = (
+    (0x3400, 0x4DBF),   # CJK Extension A
+    (0x4E00, 0x9FFF),   # CJK Unified Ideographs
+    (0xF900, 0xFAFF),   # CJK Compatibility Ideographs
+    (0x20000, 0x2A6DF), # CJK Extension B
+    (0x30000, 0x3134F), # CJK Extension G/H
+)
+
+
+def _is_cjk_char(ch: str) -> bool:
+    if not ch:
+        return False
+    cp = ord(ch)
+    return any(lo <= cp <= hi for lo, hi in _CJK_RANGES)
+
+
+def _is_cjk_text(text: str) -> bool:
+    return any(_is_cjk_char(ch) for ch in text)
+
+
+def _jieba_boundaries(text: str) -> set[int]:
+    """用 jieba 词边界构造可断位置集合（位置为边界下标）。
+
+    仅在显式指定 ``tokenizer="jieba"`` 时调用；jieba 是可选依赖，缺失时抛出
+    中文 ``ValueError``，不会静默退回导致行为不一致。
+    """
+    try:
+        import jieba  # type: ignore
+    except ImportError as exc:  # pragma: no cover - 依赖环境是否安装 jieba
+        raise ValueError(
+            "tokenizer='jieba' 需要安装 jieba（pip install jieba）；"
+            "未安装时请使用默认的 heuristic 中文启发式断句"
+        ) from exc
+    boundaries: set[int] = set()
+    pos = 0
+    for token in jieba.cut(text, cut_all=False):
+        pos += len(token)
+        boundaries.add(pos)
+    return boundaries
+
+
+def _is_safe_boundary(pos: int, atoms: list[_Atom]) -> bool:
+    """边界 pos 是否不落在受保护原子（表格/代码块/列表项）内部。"""
+    atom = _atom_containing(pos, atoms)
+    return atom is None or not atom.protected
+
+
+def _snap_end_cjk(
+    text: str,
+    s: int,
+    e: int,
+    limit_chars: int,
+    atoms: list[_Atom],
+    jieba_bounds: set[int] | None,
+) -> int:
+    """把右边界 e 向前对齐到对中文/英文友好的断点（不越过 e，保证不超上限）。
+
+    优先级：
+    1. 句末标点（。！？；…，以及后接空白/行尾的英文 .!?）之后；
+    2. 换行/段落/列表项边界（含换行之后，以及行首列表标记之前）；
+    3. 中文次级标点（，、：等）、中英字符交界、英文空格、jieba 词边界；
+    4. 若窗口内不存在任何上述断点（例如超长且无标点的 CJK 连续串），退化为
+       字符硬切（返回 e）。这是唯一允许从 CJK 串中间切开的兜底分支。
+    """
+    if e >= len(text) or e <= s:
+        return e
+    window_min = s + max(1, min(limit_chars, e - s) // 5)
+    best_sentence = -1
+    best_break = -1
+    for pos in range(s + 1, e + 1):
+        if not _is_safe_boundary(pos, atoms):
+            continue
+        prev_ch = text[pos - 1]
+        next_ch = text[pos] if pos < len(text) else ""
+        rank0 = False
+        if prev_ch in _SENTENCE_END:
+            rank0 = True
+            if next_ch in _CLOSING_AFTER_SENTENCE:
+                continue
+        elif prev_ch in ".!?" and (next_ch == "" or next_ch.isspace()):
+            rank0 = True
+        if rank0:
+            if pos >= window_min:
+                best_sentence = pos
+            continue
+        if prev_ch == "\n":
+            if pos >= window_min:
+                best_break = pos
+            continue
+        if prev_ch.isspace():
+            if pos >= window_min:
+                best_break = pos
+            continue
+        if prev_ch in _SECONDARY_PUNCT:
+            if pos >= window_min:
+                best_break = pos
+            continue
+        if next_ch and _is_cjk_char(prev_ch) != _is_cjk_char(next_ch):
+            # 中英/中文与数字交界处，不会切断任一侧的连续串
+            if pos >= window_min:
+                best_break = pos
+            continue
+        if jieba_bounds is not None and pos in jieba_bounds:
+            if pos >= window_min:
+                best_break = pos
+            continue
+    if best_sentence > s:
+        return best_sentence
+    if best_break > s:
+        return best_break
+    # 兜底：窗口内无标点/空白/词边界可断（超长 CJK 连续串），按字符硬切。
+    return e
 
 
 def approx_token_count(text: str) -> int:
@@ -288,7 +415,8 @@ def _adjust_start(pos: int, prev_s: int, prev_e: int, span_start: int,
 
 
 def _split_span(span_start: int, span_end: int, atoms: list[_Atom],
-                limit_chars: int, overlap_chars: int) -> list[tuple[int, int]]:
+                limit_chars: int, overlap_chars: int,
+                text: str, jieba_bounds: set[int] | None) -> list[tuple[int, int]]:
     if span_start >= span_end:
         return []
     spans: list[tuple[int, int]] = []
@@ -299,6 +427,8 @@ def _split_span(span_start: int, span_end: int, atoms: list[_Atom],
             e = span_end
         else:
             e = _adjust_end(s, target, span_end, atoms)
+            if e > s and e < span_end:
+                e = _snap_end_cjk(text, s, e, limit_chars, atoms, jieba_bounds)
         if e <= s:
             e = min(span_end, s + 1)
         spans.append((s, e))
@@ -396,6 +526,7 @@ def chunk_markdown(
     overlap_tokens: int = 0,
     keep_tables: bool = True,
     keep_code: bool = True,
+    tokenizer: str = "heuristic",
 ) -> list[Chunk]:
     """把 Markdown 文本切成 RAG-ready 分块列表。
 
@@ -409,11 +540,15 @@ def chunk_markdown(
     overlap_tokens: 相邻块近似 token 重叠量（token 策略使用）。
     keep_tables: True 时 GFM 表格整体保护，不在行间断开。
     keep_code: True 时围栏代码块整体保护，不在块内断开。
+    tokenizer: ``heuristic``（默认，纯标准库 CJK 启发式）或 ``jieba``（按词边界，
+        需要环境已安装 jieba）。
 
     返回 ``list[Chunk]``；每个 Chunk 的 ``text`` 严格等于 ``text[char_start:char_end]``。
     """
     if strategy not in ("heading", "chars", "token"):
         raise ValueError(f"不支持的分块策略: {strategy!r}（可选 heading / chars / token）")
+    if tokenizer not in ("heuristic", "jieba"):
+        raise ValueError(f"不支持的分词器: {tokenizer!r}（可选 heuristic / jieba）")
     if max_chars <= 0:
         raise ValueError("max_chars 必须为正整数")
     if max_tokens <= 0:
@@ -424,6 +559,7 @@ def chunk_markdown(
         raise ValueError("overlap_tokens 不能为负数")
     if not text or not text.strip():
         return []
+    jieba_bounds = _jieba_boundaries(text) if tokenizer == "jieba" else None
 
     atoms = _parse_atoms(text, keep_tables=keep_tables, keep_code=keep_code)
     if not atoms:
@@ -465,7 +601,8 @@ def chunk_markdown(
 
     chunks: list[Chunk] = []
     for span_start, span_end in groups:
-        for start, end in _split_span(span_start, span_end, atoms, limit_chars, overlap):
+        for start, end in _split_span(span_start, span_end, atoms, limit_chars, overlap,
+                                      text, jieba_bounds):
             chunk_text = text[start:end]
             if strategy == "token":
                 oversize = approx_token_count(chunk_text) > max_tokens
