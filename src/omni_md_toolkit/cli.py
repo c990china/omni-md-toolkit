@@ -48,6 +48,7 @@ COMMANDS = {
     "bm25": "内置 BM25 检索：Markdown 语料关键词相关性打分排序（中文 bigram / 英文词）",
     "table_extract": "Markdown 表格结构化抽取：GFM → JSON / CSV",
     "meta_extract": "文档元数据启发式抽取：标题、作者、日期、关键词、语言",
+    "package_check": "打包前自检：元数据、README、版本一致性与超大跟踪文件（--json 机器可读）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
