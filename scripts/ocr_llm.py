@@ -9,7 +9,7 @@
   - 合并后的整篇 MD **会自动过一遍版式自整理**（md_reorganizer），并按「与源文件同名」
     的规则写成 `<源文件基名>.md`（**不再产出 `_整理.md` 之类的副本**）。
   - 若当前模型没有视觉能力，脚本会打印作业单提醒：请在客户端换用具备视觉能力的模型后重跑。
-依赖：PyMuPDF(fitz)（渲染页面）。**不需要 requests**。
+依赖：PyMuPDF（渲染页面）。**不需要 requests**。
 """
 import os
 import sys
@@ -92,17 +92,17 @@ def render_pages(src_path, pages_dir=None, dpi=200):
         return [(1, dst)]
 
     try:
-        import fitz
+        import pymupdf
     except Exception:
         raise RuntimeError("渲染 PDF 需要 PyMuPDF：pip install PyMuPDF")
     zoom = dpi / 72.0
-    doc = fitz.open(src_path)
+    doc = pymupdf.open(src_path)
     pages = []
     for i, page in enumerate(doc):
         idx = i + 1
         png = page_png_path(pages_dir, idx)
         if not os.path.exists(png):
-            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom))
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom))
             pix.save(png)
         pages.append((idx, png))
     doc.close()

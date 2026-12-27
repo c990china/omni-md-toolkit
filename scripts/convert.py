@@ -93,8 +93,8 @@ def classify_pdf(path):
         return "text"
     except Exception:
         try:
-            import fitz
-            doc = fitz.open(path)
+            import pymupdf
+            doc = pymupdf.open(path)
             chars = sum(len(p.get_text().strip()) for p in doc)
             doc.close()
             return "text" if chars > 50 else "scan"

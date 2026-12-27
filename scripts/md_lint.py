@@ -24,7 +24,7 @@ Markdown 做体检，输出「规则码 + 行号 + 原文片段」的清单，�
   0 通过      1 存在 E 级问题      2 仅存在 W 级问题（--fail-on warning 时）
   3 运行错误（文件不存在 / 无法解码等）
 
-依赖：仅标准库。--source 为 .docx 时需 python-docx，为 .pdf 时需 PyMuPDF(fitz)；
+依赖：仅标准库。--source 为 .docx 时需 python-docx，为 .pdf 时需 PyMuPDF；
       缺依赖时该规则自动降级为提示并跳过，不影响其余检查。
 """
 import os
@@ -548,10 +548,10 @@ def source_text(path):
         return "\n".join(parts), None
     if ext == ".pdf":
         try:
-            import fitz
+            import pymupdf
         except Exception:
-            return None, "缺 PyMuPDF(fitz)，无法读取 pdf 源文件"
-        doc = fitz.open(path)
+            return None, "缺 PyMuPDF，无法读取 pdf 源文件"
+        doc = pymupdf.open(path)
         try:
             return "".join(doc.load_page(i).get_text() for i in range(doc.page_count)), None
         finally:

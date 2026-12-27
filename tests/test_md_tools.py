@@ -1,6 +1,7 @@
 """版式自整理 / 质量门禁 / 表格修复 / 广告清理。"""
 import json
 import sys
+from pathlib import Path
 
 from conftest import load_script
 
@@ -186,6 +187,20 @@ def test_full_reorganize_preserves_unclosed_code_fence_verbatim():
     assert "```python\n# keep me\ntext = '中文,标点.'" in out
 
 
+def test_clean_line_does_not_collide_with_original_link_placeholder_text():
+    """原文里本来就含有占位符样式文本时，不能被还原阶段误当成图片链接。"""
+    mr = load_script("md_reorganizer")
+    src = "原文\x00LNK0\x00 \x00LNK1_0\x00 ![图](assets_书/x.png)"
+    assert mr.clean_line(src) == src
+
+
+def test_clean_line_preserves_multiple_image_paths_with_parentheses():
+    """一行多图且路径含中文括号时，链接目标必须原样保留、不能被全角括号规则改写。"""
+    mr = load_script("md_reorganizer")
+    src = "正文 ![图](assets_书(精校本)/a.png) 与 ![图二](assets_书(精校本)/b.png)。"
+    assert mr.clean_line(src) == src
+
+
 # ---------------------------------------------------------------- md_lint
 
 def _lint_json(md_path, monkeypatch, capsys, *extra):
@@ -275,6 +290,30 @@ def test_rule_table_matches_readme():
     levels = [lvl for lvl, _ in ml.RULES.values()]
     assert len(ml.RULES) == 34
     assert (levels.count("E"), levels.count("W"), levels.count("I")) == (7, 23, 4)
+
+
+# ---------------------------------------------------------------- PyMuPDF 读取/渲染路径
+
+def test_md_lint_source_text_reads_pdf(sample_pdf):
+    from conftest import PDF_TITLE
+    ml = load_script("md_lint")
+    text, err = ml.source_text(str(sample_pdf))
+    assert err is None and PDF_TITLE in text and "Scope" in text
+
+
+def test_llm_review_read_blocks_reads_pdf(sample_pdf):
+    from conftest import PDF_TITLE
+    lr = load_script("llm_review")
+    blocks, err = lr.read_blocks(str(sample_pdf))
+    assert err is None and any(PDF_TITLE in b for b in blocks)
+
+
+def test_ocr_llm_render_pages_renders_pdf_pages(sample_pdf, tmp_path):
+    ol = load_script("ocr_llm")
+    pages_dir = tmp_path / "_pages"
+    pages = ol.render_pages(str(sample_pdf), str(pages_dir), dpi=72)
+    assert [idx for idx, _ in pages] == [1, 2]
+    assert all(Path(p).is_file() and Path(p).stat().st_size > 0 for _, p in pages)
 
 
 # ---------------------------------------------------------------- fix_tables
