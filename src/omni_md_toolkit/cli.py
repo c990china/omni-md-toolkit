@@ -48,6 +48,7 @@ COMMANDS = {
     "bm25": "内置 BM25 检索：Markdown 语料关键词相关性打分排序（中文 bigram / 英文词）",
     "table_extract": "Markdown 表格结构化抽取：GFM → JSON / CSV",
     "meta_extract": "文档元数据启发式抽取：标题、作者、日期、关键词、语言",
+    "report": "单文件 HTML 报告：汇总 md_lint / corpus_stats / eval 结果（可离线打开）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
@@ -55,6 +56,7 @@ _SCRIPT_ALIASES = {
     "toc": "toc_md",
     "split": "split_md",
     "merge": "merge_md",
+    "report": "report_md",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
