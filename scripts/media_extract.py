@@ -192,9 +192,9 @@ def extract_pptx(src, assets, stem):
 
 
 def extract_pdf(src, assets, stem):
-    import fitz
+    import pymupdf
     out, idx = [], 0
-    doc = fitz.open(src)
+    doc = pymupdf.open(src)
     for pi in range(doc.page_count):
         for img in doc.get_page_images(pi):
             idx += 1

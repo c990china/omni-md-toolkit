@@ -216,10 +216,10 @@ def test_convert_pptx_separates_bullet_paragraphs(tmp_path):
 # ---------------------------------------------------------------- PDF & EPUB synthetic edge cases
 
 def test_convert_textless_pdf_classified_as_scan_exits_3(tmp_path):
-    import fitz
+    import pymupdf
 
     src = tmp_path / "blank.pdf"
-    doc = fitz.open()
+    doc = pymupdf.open()
     doc.new_page()  # 0 text chars -> scan route
     doc.save(str(src))
     doc.close()

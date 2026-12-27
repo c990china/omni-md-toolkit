@@ -89,16 +89,16 @@ PDF_PAGES = [
 
 def make_pdf(path):
     """首页带大字号加粗标题（加粗、≤30 字符、≥24pt 才会被定级为 H1），正文含编号分节标题。"""
-    import fitz
+    import pymupdf
 
-    doc = fitz.open()
+    doc = pymupdf.open()
     for i, text in enumerate(PDF_PAGES):
         page = doc.new_page()
         top = 72
         if i == 0:
-            page.insert_text(fitz.Point(72, 100), PDF_TITLE, fontsize=26, fontname="hebo")
+            page.insert_text(pymupdf.Point(72, 100), PDF_TITLE, fontsize=26, fontname="hebo")
             top = 140
-        page.insert_textbox(fitz.Rect(72, top, 520, 700), text, fontsize=11, fontname="helv")
+        page.insert_textbox(pymupdf.Rect(72, top, 520, 700), text, fontsize=11, fontname="helv")
     doc.save(str(path))
     doc.close()
     return path

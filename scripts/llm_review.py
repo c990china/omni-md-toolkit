@@ -91,10 +91,10 @@ def read_blocks(path):
 
     if ext == ".pdf":
         try:
-            import fitz
+            import pymupdf
         except Exception:
-            return [], "缺 PyMuPDF(fitz)，无法按段读取 pdf"
-        doc = fitz.open(path)
+            return [], "缺 PyMuPDF，无法按段读取 pdf"
+        doc = pymupdf.open(path)
         try:
             blocks = []
             for i in range(doc.page_count):

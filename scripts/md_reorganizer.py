@@ -143,9 +143,17 @@ def clean_line(line):
     #   也不用贪婪 `.*`——一行多图时会吞掉两张图之间的正文标点，导致标点漏检。
     spans = []
 
+    # 占位符前缀必须保证原文里不存在，否则原文自带的同样字样会在还原时被顶替，
+    # 甚至被误当成图片链接复制出来（原文与占位符碰撞）。
+    token_prefix = "\x00LNK"
+    nonce = 0
+    while token_prefix in line:
+        nonce += 1
+        token_prefix = "\x00LNK%d_" % nonce
+
     def _stash(m):
         spans.append(m.group(0))
-        return "\x00LNK%d\x00" % (len(spans) - 1)
+        return "%s%d\x00" % (token_prefix, len(spans) - 1)
 
     stashed = RE_LINK_SPAN.sub(_stash, line)
     if stashed != line:
@@ -162,7 +170,7 @@ def clean_line(line):
     for pattern, replacement in PUNCT_REPLACEMENTS:
         result = re.sub(pattern, replacement, result)
     for i, seg in enumerate(spans):
-        result = result.replace("\x00LNK%d\x00" % i, seg)
+        result = result.replace("%s%d\x00" % (token_prefix, i), seg)
     return result
 
 # 章节标题关键词黑名单
