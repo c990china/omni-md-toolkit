@@ -261,6 +261,24 @@ python scripts/corpus_stats.py --dir ./docs --chunk-preview --chunk-max-chars 12
 `--chunk-preview` 在发现分块内核（如 `scripts/chunking.py`）时对抽样文件试分块，报告平均块字符 / 估算 token 与 oversize 块数；内核不存在时优雅降级并说明原因。
 
 安装包后同样可用 `omni-md-toolkit corpus_stats --dir ./docs`。
+## 编码修复（encoding_fix）
+
+探测并修复乱码 / 非 UTF-8 文本，统一输出 UTF-8（纯标准库，流式处理大文件）：
+
+```bash
+python scripts/encoding_fix.py "乱码.txt"                      # 转换到 stdout
+python scripts/encoding_fix.py "乱码.txt" -o "修复.txt"         # 写到文件
+python scripts/encoding_fix.py "乱码.txt" --in-place --backup  # 就地修复并生成 .bak
+python scripts/encoding_fix.py "乱码.txt" --newline lf         # 统一换行（lf / crlf / keep，默认 keep）
+python scripts/encoding_fix.py "乱码.txt" --report             # 人类可读探测报告
+python scripts/encoding_fix.py "乱码.txt" --json               # 结构化报告
+python scripts/encoding_fix.py "乱码.txt" --check              # 只检测，非 UTF-8 退出码 1
+```
+
+- 探测顺序：BOM（UTF-8 / UTF-16LE / UTF-16BE / UTF-32LE / UTF-32BE）→ UTF-8 严格校验 → 回退候选 `gb18030`、`big5`、`shift_jis`、`latin-1`（按解码成功率与常见字符打分，取最优并给出 0–1 置信度）。
+- 默认剥离 BOM（`--keep-bom` 可保留）；含 NUL 字节且无 BOM 视为二进制，直接报「不是文本」；空文件正常处理；无法判定编码时给出清晰报错并返回退出码 1。
+- `--json` / `--report` 字段：`{file, detected, confidence, bom, converted_to, newline, changed}`（`bom` 为 BOM 编码名或无 `null`；`--check` 时 `converted_to` 为 `null`）。
+- 也注册为子命令：`omni-md-toolkit encoding_fix "乱码.txt" -o "修复.txt"`。
 ## md 整理工具（toc / split / merge）
 
 给整理好的 Markdown 提供轻量结构化工具，纯标准库实现，每个脚本既可独立运行也可作为子命令调用：
@@ -312,8 +330,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 31 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -328,6 +345,7 @@ omni-md-toolkit/
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
 │   ├── search_md.py          # 本地 Markdown 全文检索（纯标准库）
+│   ├── encoding_fix.py       # 编码探测与修复（BOM / UTF-8 / GBK，纯标准库）
 │   └── llm_review.py         # 语义核对作业单（第二段入口）
 └── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
@@ -445,7 +463,7 @@ python scripts/dedupe_md.py "docs" -r --delete --confirm           # 危险：�
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 244 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 262 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
