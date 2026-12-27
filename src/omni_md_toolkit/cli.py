@@ -38,9 +38,17 @@ COMMANDS = {
     "ipynb_to_md": "Jupyter Notebook → Markdown（markdown + 代码块，可选输出/图片落盘）",
     "structured_to_md": "JSON / XML / YAML → Markdown（对象转标题树，数组对象转表格）",
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token 策略，结构安全边界）",
+    "redact": "入库前脱敏：扫描密钥/个人信息并打码（默认预览，--apply 写回，--json 报告）",
 }
 
+_SCRIPT_ALIASES = {"redact": "redact_md"}
+
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
+
+
+def script_name_for(command: str) -> str:
+    """子命令名 -> 脚本文件基名（默认同名，个别子命令有别名）。"""
+    return _SCRIPT_ALIASES.get(command, command)
 
 
 def scripts_dir() -> Path:
@@ -113,7 +121,7 @@ def main(argv=None):
         return 0
 
     try:
-        script = scripts_dir() / (ns.command + ".py")
+        script = scripts_dir() / (script_name_for(ns.command) + ".py")
     except FileNotFoundError as exc:
         sys.stderr.write(f"[错误] {exc}\n")
         return 1
