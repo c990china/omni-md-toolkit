@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 25 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -271,10 +271,10 @@ omni-md-toolkit/
 │   └── benchmark.py         # 合成样例可复现微基准
 ├── src/omni_md_toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
+│   ├── plugins.py           # 第三方插件发现与加载（entry point 分组 `omni_md_toolkit.commands`）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 25 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -288,8 +288,9 @@ omni-md-toolkit/
 │   ├── ad_clean.py           # 广告水印清理
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
+│   ├── llm_review.py         # 语义核对作业单（第二段入口）
 │   ├── search_md.py          # 本地 Markdown 全文检索（纯标准库）
-│   └── llm_review.py         # 语义核对作业单（第二段入口）
+│   └── plugins.py            # 插件列表与调用（plugins list / run）
 └── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
 
@@ -382,6 +383,27 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ---
 
+## 插件（plugins）
+
+第三方可以在自己的包里通过 Python entry point 注册子命令，无需修改本仓库代码。分组名为 `omni_md_toolkit.commands`：
+
+```toml
+[project.entry-points."omni_md_toolkit.commands"]
+wordcount = "my_pkg.wordcount:main"
+```
+
+入口函数签名 `main(argv: list[str]) -> int`，返回退出码。安装插件后：
+
+```bash
+omni-md-toolkit plugins list          # 列出内置子命令 + 已发现插件（--json 机器可读）
+omni-md-toolkit plugins run wordcount "报告.md"
+python scripts/plugins.py list --json
+```
+
+示例插件见 [examples/plugins/wordcount.py](examples/plugins/wordcount.py)（统计词数）与 [examples/plugins/README.md](examples/plugins/README.md)。插件重名或导入报错不会让列表命令崩溃，会在列表中以 ERROR 项展示。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -389,8 +411,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 199 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
-pytest                       # 91 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 212 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块、插件机制与各工具单测
 ruff check src scripts tests
 ```
 
