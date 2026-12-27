@@ -225,6 +225,28 @@ docker run --rm -v "${PWD}:/work" omni-md-toolkit doctor
 ```
 
 ---
+## 本地全文检索（search）
+
+对已转成 Markdown 的语料做本地全文查找，纯标准库实现，不依赖外部搜索引擎，适合 RAG 预处理与人工校对：
+
+```bash
+python scripts/search_md.py --dir "语料目录" --recursive "关键词"        # 大小写不敏感子串
+python scripts/search_md.py --dir "语料目录" -r --case "TODO"           # 区分大小写
+python scripts/search_md.py --dir "语料目录" -r --regex "第[0-9]+章"     # 正则（re.search）
+python scripts/search_md.py --dir "语料目录" -r --word "API"            # 整词匹配
+python scripts/search_md.py a.md b.md "关键词" --json --max-results 20  # 指定文件列表，结构化输出
+python scripts/search_md.py --dir "语料目录" -r "关键词" --count         # 只统计命中数
+python scripts/search_md.py --dir "语料目录" -r "关键词" --files         # 只列命中文件
+```
+
+- 输出默认为每命中一行 `文件:行号: 行文本`；`--json` 输出 `{file, line_no, line, text}` 数组。
+- `--snippet N` 每文件最多显示 N 条，`--max-results N` 全局上限。
+- 自动跳过二进制文件与超过 `--max-file`（默认 5MB）的大文件；UTF-8 解码容错。
+- 无命中退出码 0 并打印「未找到」；目录不存在 / 正则无效退出码 1 并给出清晰报错。
+- 也注册为子命令：`omni-md-toolkit search_md --dir "语料目录" -r "关键词"`。
+
+---
+
 ## 目录结构
 
 ```
@@ -252,6 +274,7 @@ omni-md-toolkit/
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
 ├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -265,6 +288,7 @@ omni-md-toolkit/
 │   ├── ad_clean.py           # 广告水印清理
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
+│   ├── search_md.py          # 本地 Markdown 全文检索（纯标准库）
 │   └── llm_review.py         # 语义核对作业单（第二段入口）
 └── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
@@ -365,7 +389,8 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 185 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 199 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 91 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
