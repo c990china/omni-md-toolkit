@@ -18,6 +18,7 @@ ALL_SCRIPTS = [
     "pipeline", "structured_to_md", "subtitle_to_md", "chunk", "search_md",
     "md2html", "md2docx",
     "doctor", "completion",
+    "release_notes",
 ]
 
 
