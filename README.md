@@ -24,7 +24,7 @@ Word / Excel / PPT / PDF（文本型 + 扫描型）/ 图片 / 网页 / 邮件 / 
 | Word 合并单元格被展平错位 | `gridSpan` / `vMerge` 跨行跨列**精准还原**，不是拍平成网格 |
 | 旧版 `.doc` 没人管 | Windows + Word COM 自动转 `.docx` 再走修复链路 |
 | PPT 转完只剩正文、**备注丢了** | 演讲者备注**同页抽取**，以引用块输出（备注即内容，缺备注＝丢稿） |
-| 中文排版稀烂 | 内置 34 条规则的版式自整理 + 无损质量门禁 |
+| 中文排版稀烂 | 内置 41 条规则的版式自整理 + 无损质量门禁 |
 | 扫描件 PDF 要配 OCR 密钥 | **不做 OCR、不调网关**：脚本渲染页面，由当前大模型自己看图写稿 |
 | markitdown 的 epub 分支会静默丢正文 | Kindle 电子书走**本地原生解包引擎**（实测修复「16 章正文全丢、仅剩文件清单」） |
 
@@ -95,7 +95,7 @@ omni-md-toolkit pipeline "D:\待处理文档" --skip-exists   # 断点续跑
 
 未安装包时写成 `python scripts/convert.py "工作报告.docx"`、`python scripts/pipeline.py "D:\待处理文档"`，效果相同。
 
-转换链路全自动：**内容转换 → 图片反解落盘 → 版式自整理 → 广告水印清理 → 34 条质量门禁**。
+转换链路全自动：**内容转换 → 图片反解落盘 → 版式自整理 → 广告水印清理 → 41 条质量门禁**。
 任何一步失败都会明确报错，**绝不把没整理的半成品当成品交付**。
 
 ### 扫描件 / 图片：两步走
@@ -128,7 +128,7 @@ python scripts/llm_review.py "源文件.docx"
 
 ```bash
 python scripts/md_reorganizer.py "a.md"        # 版式自整理（幂等，全链路只跑一次）
-python scripts/md_lint.py "a.md" --source "源.docx"   # 34 条规则门禁：7 E + 23 W + 4 I
+python scripts/md_lint.py "a.md" --source "源.docx"   # 41 条规则门禁：9 E + 26 W + 6 I；--strict 任一 W 即失败
 python scripts/fix_tables.py "a.md"            # 已转好的 MD 表格坏了？就地修复（默认预览，--apply 落盘）
 python scripts/docx_pptx_to_md.py pptx "slides.pptx"   # PPT 逐页 + 演讲者备注同页抽取
 python scripts/media_extract.py image "图目录" --alt-file "alt.txt"   # 图片批量抽离 + alt 作业单
@@ -324,7 +324,7 @@ omni-md-toolkit/
 ├── 标题黑名单.txt             # 标题误判的可持续压制入口（每行一条）
 ├── SKILL.md                 # 给 AI 助手用的流程说明
 ├── docs/
-│   ├── 版式自整理规范.md      # 排版目标态 + 34 条门禁规则表
+│   ├── 版式自整理规范.md      # 排版目标态 + 41 条门禁规则表
 │   ├── ARCHITECTURE.md      # 架构说明（中英双语，含 mermaid 流程图）
 │   ├── PERFORMANCE.md       # 可复现基准环境与实测结果
 │   └── demo.html            # 离线浏览器演示页（.txt / .md / .csv）
@@ -341,7 +341,7 @@ omni-md-toolkit/
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
-│   ├── md_lint.py            # 34 条质量门禁
+│   ├── md_lint.py            # 41 条质量门禁
 │   ├── docx_merge_table.py   # Word 合并单元格精准还原
 │   ├── docx_pptx_to_md.py    # PPT 逐页 + 演讲者备注抽取
 │   ├── doc_to_docx.py        # 旧版 .doc 经 Word COM 转 docx
@@ -537,7 +537,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 303 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 333 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

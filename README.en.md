@@ -18,7 +18,7 @@ Word / Excel / PowerPoint / PDF (text and scanned) / images / web pages / email 
 | Word merged cells get flattened | `gridSpan` / `vMerge` restored as real rowspan/colspan |
 | Nobody handles legacy `.doc` | Converted to `.docx` through Word COM (Windows), then the docx pipeline |
 | PPTX exports lose **speaker notes** | Notes are extracted on the same slide, as a blockquote — notes are content |
-| Chinese typography comes out messy | A 20+ step layout normaliser plus a 34-rule quality gate |
+| Chinese typography comes out messy | A 20+ step layout normaliser plus a 41-rule quality gate |
 | Scanned PDFs need an OCR key | **No OCR, no API calls**: pages are rendered to images and the vision model you are already using writes the text |
 | markitdown's epub branch silently drops the body | E-books go through a local unpack engine (spine order respected) |
 
@@ -58,10 +58,10 @@ pip install -r requirements.txt
 ```bash
 omni-md-toolkit convert "report.docx"                 # one file → <name>.md next to it
 omni-md-toolkit pipeline "D:\inbox" --skip-exists     # a whole folder, resumable
-omni-md-toolkit md_lint "a.md" --source "a.docx"      # the 34-rule gate, with character-level loss check
+omni-md-toolkit md_lint "a.md" --source "a.docx"      # the 41-rule gate, with character-level loss check
 ```
 
-The chain is fully automatic: **convert → images to disk → layout normalise → ad/watermark cleanup → 34-rule gate**. A failing step is reported explicitly; an un-normalised draft is never presented as a finished product.
+The chain is fully automatic: **convert → images to disk → layout normalise → ad/watermark cleanup → 41-rule gate**. A failing step is reported explicitly; an un-normalised draft is never presented as a finished product.
 
 ### Scanned PDFs and images: two passes
 
@@ -88,7 +88,7 @@ Keep the order: if the model edits first, the next normalise pass undoes its fix
 
 ```bash
 omni-md-toolkit md_reorganizer "a.md"                     # layout normalisation (idempotent, run once)
-omni-md-toolkit md_lint "a.md" --source "src.docx"        # gate: 7 E + 23 W + 4 I rules; --json for machines
+omni-md-toolkit md_lint "a.md" --source "src.docx"        # gate: 9 E + 26 W + 6 I rules; --json for machines; --strict fails on any W
 omni-md-toolkit fix_tables "a.md"                         # repair broken Markdown tables (preview; --apply to write)
 omni-md-toolkit docx_pptx_to_md pptx "slides.pptx"        # slides + speaker notes
 omni-md-toolkit media_extract image "imgs" --recognize    # extract images, get an alt-text work sheet
@@ -123,7 +123,7 @@ Those three framework examples are **mock / not connected to the real framework*
 
 ## Contributing
 
-Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (303 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (333 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

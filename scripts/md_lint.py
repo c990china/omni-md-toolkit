@@ -16,12 +16,14 @@ Markdown 做体检，输出「规则码 + 行号 + 原文片段」的清单，�
 
 常用开关：
   --fail-on {error,warning,none}   判定失败的门槛（默认 error）
+  --strict                         严格模式：存在任意 W 级问题也返回退出码 1
   --max-per-rule N                 每条规则最多列几条样例（默认 3）
   --ignore CODE,CODE               忽略指定规则码
-  --json                           输出 JSON
+  --json                           输出 JSON（findings 含 rule_id/level/line/message）
 
 退出码：
-  0 通过      1 存在 E 级问题      2 仅存在 W 级问题（--fail-on warning 时）
+  0 通过      1 存在 E 级问题（或 --strict 下存在 W 级问题）
+  2 仅存在 W 级问题（--fail-on warning 时）
   3 运行错误（文件不存在 / 无法解码等）
 
 依赖：仅标准库。--source 为 .docx 时需 python-docx，为 .pdf 时需 PyMuPDF；
@@ -36,6 +38,7 @@ import glob
 import shutil
 import argparse
 from collections import Counter
+from urllib.parse import unquote
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -62,6 +65,11 @@ RULES = {
     "W-STR-03": ("W", "标题以标点结尾"),
     "W-STR-04": ("W", "标题疑似正文粘连"),
     "W-STR-05": ("W", "疑似未标记的编号标题"),
+    "W-STR-06": ("W", "空章节（标题下无实质内容）"),
+    "W-STR-07": ("W", "同级同名标题重复"),
+    # 链接与代码围栏
+    "E-LNK-01": ("E", "Markdown 内链指向的相对路径不存在"),
+    "E-COD-01": ("E", "代码围栏未闭合"),
     # 段落
     "W-PAR-01": ("W", "正文超长行且无句末标点"),
     "W-PAR-02": ("W", "孤立残片行"),
@@ -90,6 +98,10 @@ RULES = {
     "W-PUN-01": ("W", "中文语境半角逗号/句号"),
     "W-PUN-02": ("W", "中文语境半角括号"),
     "I-PUN-03": ("I", "\\uXXXX 转义残留"),
+    # 占位符与裸 HTML
+    "W-PH-01": ("W", "占位符残留（TODO/TBD/FIXME/待补充/{{...}}）"),
+    "I-PH-02": ("I", "占位符残留（XXX）"),
+    "I-HTML-01": ("I", "非白名单裸 HTML 标签残留"),
     # 无损
     "E-LOSS-01": ("E", "相对源文件丢字"),
     "I-LOSS-02": ("I", "无损比对跳过（缺依赖或源文件）"),
@@ -114,6 +126,16 @@ RE_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*$")
 #   注：形如`a(b(c)d)e` 的双层嵌套路径不匹配 ⇒ 该图不检查（漏报可接受，误报不可接受）。
 RE_LINK_SPAN = re.compile(r"!\[([^\]]*)\]\(((?:[^()]|\([^()]*\))+)\)")
 RE_IMG = RE_LINK_SPAN
+RE_LINK = re.compile(r"(?<!!)\[([^\]]*)\]\(((?:[^()]|\([^()]*\))+)\)")
+RE_FENCE = re.compile(r"^(`{3,}|~{3,})(.*)$")
+RE_PH_TEMPLATE = re.compile(r"\{\{[^{}\n]*\}\}")
+RE_PH_WORD = re.compile(r"(?<![A-Za-z0-9_])(?:TODO|FIXME|TBD)(?![A-Za-z0-9_])|待补充")
+RE_PH_XXX = re.compile(r"(?<![A-Za-z0-9_])X{3,}(?![A-Za-z0-9_])")
+RE_HTML_TAG = re.compile(r"</?([A-Za-z][A-Za-z0-9-]*)(?:\s[^<>]*?)?/?>")
+HTML_ALLOWED = {
+    "br", "sub", "sup", "kbd", "details", "summary",
+    "del", "ins", "mark", "wbr",
+}
 RE_LIST = re.compile(r"^\s*(?:[-*+]\s+|\d+[.、)）]\s+|[一二三四五六七八九十]+[、.]\s*)")
 RE_NUM_HEAD = re.compile(r"^\s*(?:\d+(?:\.\d+)+|[（(][一二三四五六七八九十]+[）)])\s*\S")
 RE_SENT_END = "。！？；!?;"
@@ -178,8 +200,8 @@ class Report(object):
             return
         level = RULES[code][0]
         self.findings.append({
-            "code": code, "level": level, "line": lineno,
-            "snippet": clip(snippet), "msg": msg,
+            "code": code, "rule_id": code, "level": level, "line": lineno,
+            "snippet": clip(snippet), "msg": msg, "message": msg,
         })
 
     def count(self, level):
@@ -206,6 +228,7 @@ def scan_text(text, raw_bytes, rep, opt):
         return lines[i - 1] if 1 <= i <= len(lines) else ""
 
     in_code = False
+    fence_open = None      # (起始行号, 围栏字符, 长度)
     code_lines = set()     # 代码围栏内的行号（含围栏行），其中的示例不做检查
     headings = []          # (行号, 级别, 文本)
     table_blocks = []      # (起始行号, [行号...])
@@ -223,9 +246,11 @@ def scan_text(text, raw_bytes, rep, opt):
         # 否则一行多图时会把两张图**之间**的正文也一并抹掉，导致标点漏检。
         punct_text = RE_LINK_SPAN.sub("](…)", stripped)
 
-        # 代码块围栏切换
-        if stripped.startswith("```") or stripped.startswith("~~~"):
-            in_code = not in_code
+        # 代码块围栏切换（闭合必须同字符且不少于打开时的长度）
+        mfence = RE_FENCE.match(stripped)
+        if not in_code and mfence:
+            in_code = True
+            fence_open = (ln, mfence.group(1)[0], len(mfence.group(1)))
             code_lines.add(ln)
             if cur_table:
                 table_blocks.append(cur_table)
@@ -234,6 +259,12 @@ def scan_text(text, raw_bytes, rep, opt):
             continue
         if in_code:
             code_lines.add(ln)
+            if (mfence and fence_open
+                    and mfence.group(1)[0] == fence_open[1]
+                    and len(mfence.group(1)) >= fence_open[2]
+                    and not mfence.group(2).strip()):
+                in_code = False
+                fence_open = None
             i += 1
             continue
 
@@ -263,6 +294,22 @@ def scan_text(text, raw_bytes, rep, opt):
         if is_blank(line):
             i += 1
             continue
+
+        # ---- 占位符 / 裸 HTML（行内代码与链接路径内的示例不算）
+        masked = RE_INLINE_CODE.sub("", stripped)
+        masked = RE_LINK_SPAN.sub("", masked)
+        masked = RE_LINK.sub("", masked)
+        mph = RE_PH_TEMPLATE.search(masked) or RE_PH_WORD.search(masked)
+        if mph:
+            rep.add("W-PH-01", ln, stripped, "存在占位符残留：%s" % mph.group(0))
+        mxxx = RE_PH_XXX.search(masked)
+        if mxxx:
+            rep.add("I-PH-02", ln, stripped, "存在 XXX 占位符残留：%s" % mxxx.group(0))
+        for mt in RE_HTML_TAG.finditer(masked):
+            if mt.group(1).lower() not in HTML_ALLOWED:
+                rep.add("I-HTML-01", ln, stripped,
+                        "裸 HTML 标签 <%s>，应改为 Markdown 语法或删除" % mt.group(1).lower())
+                break
 
         # ---- 标题
         mh = RE_HEADING.match(line)
@@ -325,6 +372,9 @@ def scan_text(text, raw_bytes, rep, opt):
 
     if cur_table:
         table_blocks.append(cur_table)
+    if in_code:
+        open_ln = fence_open[0] if fence_open else len(lines)
+        rep.add("E-COD-01", open_ln, at(open_ln), "代码围栏未闭合直至文件末尾")
 
     rep.stats["headings"] = len(headings)
 
@@ -340,12 +390,37 @@ def scan_text(text, raw_bytes, rep, opt):
             rep.add("E-STR-02", ln, at(ln), "H%d 直接跳到 H%d" % (prev, level))
         prev = level
 
+    # ---- 重复标题 / 空章节
+    seen_heads = set()
+    for idx, (ln, level, htext) in enumerate(headings):
+        key = (level, htext.strip())
+        if key in seen_heads:
+            rep.add("W-STR-07", ln, at(ln), "同级同名标题重复：%s" % clip(htext, 30))
+        else:
+            seen_heads.add(key)
+        end_ln = len(lines)
+        for ln2, level2, _ in headings[idx + 1:]:
+            if level2 <= level:
+                end_ln = ln2 - 1
+                break
+        has_content = False
+        for k in range(ln + 1, end_ln + 1):
+            body = at(k).strip()
+            if not body or RE_HEADING.match(at(k)):
+                continue
+            has_content = True
+            break
+        if not has_content:
+            rep.add("W-STR-06", ln, at(ln), "标题下缺少实质内容")
+
     # ---- 表格体检
     for start, linenos in table_blocks:
         check_table(rep, at, start, linenos)
 
     # ---- 图片体检
-    check_images(rep, flat, lines, os.path.dirname(os.path.abspath(rep.path)), code_lines)
+    base_dir = os.path.dirname(os.path.abspath(rep.path))
+    check_images(rep, flat, lines, base_dir, code_lines)
+    check_links(rep, flat, lines, base_dir, code_lines)
 
     return rep
 
@@ -468,6 +543,42 @@ def check_images(rep, text, lines, base_dir, skip_lines=None):
             rep.add("W-IMG-02", lineno, m.group(0), "alt 为空，应写图意 + 图号")
         if line.strip() != m.group(0).strip():
             rep.add("W-IMG-03", lineno, line, "图片未独立成段（与文字同行）")
+
+
+def _link_target(dest):
+    dest = dest.strip()
+    if dest.startswith("<") and ">" in dest:
+        return dest[1:dest.index(">")].strip()
+    m = re.match(r'^(\S+)\s+["\'].*$', dest)
+    return m.group(1) if m else dest
+
+
+def check_links(rep, text, lines, base_dir, skip_lines=None):
+    """检查 Markdown 内链 `[x](path)` 的本地相对路径是否存在。"""
+    skip_lines = skip_lines or set()
+    for m in RE_LINK.finditer(text):
+        lineno = text[: m.start()].count("\n") + 1
+        if lineno in skip_lines:
+            continue
+        line = lines[lineno - 1] if lineno - 1 < len(lines) else ""
+        if line.lstrip().startswith("|"):
+            continue
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        if in_inline_code(line, m.start() - line_start):
+            continue
+        target = _link_target(m.group(2))
+        low = target.lower()
+        if (not target or target.startswith("#") or target.startswith("//")
+                or low.startswith("http://") or low.startswith("https://")
+                or low.startswith("mailto:") or low.startswith("tel:")
+                or low.startswith("data:") or re.match(r"^[a-z][a-z0-9+.-]*:", low)
+                or target.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:[\\/]", target)):
+            continue
+        probe = unquote(target.split("#", 1)[0].split("?", 1)[0]).replace("\\", "/")
+        if not probe:
+            continue
+        if not os.path.exists(os.path.join(base_dir, probe)):
+            rep.add("E-LNK-01", lineno, clip(m.group(0)), "内链目标不存在：%s" % probe)
 
 
 # ---------------------------------------------------------------- 无损比对
@@ -706,6 +817,8 @@ def main():
                     help="目录模式：源文件所在目录（默认与 MD 同目录）")
     ap.add_argument("--fail-on", choices=["error", "warning", "none"], default="error",
                     help="判定失败的门槛（默认 error）")
+    ap.add_argument("--strict", action="store_true",
+                    help="严格模式：存在任意 W 级问题也返回退出码 1")
     ap.add_argument("--max-per-rule", type=int, default=3, help="每条规则最多列几条样例")
     ap.add_argument("--ignore", default="", help="忽略的规则码，逗号分隔")
     ap.add_argument("--list-rules", action="store_true", help="打印规则码表后退出")
@@ -764,6 +877,8 @@ def main():
     if any(r.error for r in reports):
         return 3
     if tot_e:
+        return 1
+    if tot_w and a.strict:
         return 1
     if tot_w and a.fail_on == "warning":
         return 2
