@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """omni-md-toolkit 命令行入口：``omni-md-toolkit <子命令> [参数…]``。
 
-14 个脚本保持「独立脚本」形态（仓库的 ``scripts/*.py``，仍可 ``python scripts/xxx.py`` 直接运行，
+18 个脚本保持「独立脚本」形态（仓库的 ``scripts/*.py``，仍可 ``python scripts/xxx.py`` 直接运行，
 彼此按同目录文件路径互相加载）。本入口只做一件事：把子命令名映射到对应脚本，
 用 runpy 以 ``__main__`` 身份执行——参数原样透传，退出码原样返回
 （各脚本的退出码有含义：0 成功 / 1 失败 / 2 待当前模型接手 / 3 门禁不可信等）。
@@ -33,6 +33,10 @@ COMMANDS = {
     "md2docx": "反向转换：Markdown → Word (.docx)（标题样式 / 表格 / 代码 / 图片）",
     "doctor": "环境自检：Python 版本、关键依赖、Word COM、目录可写性（--json 机器可读）",
     "completion": "生成 Shell 补全脚本（bash / zsh / powershell）",
+    "eml_to_md": "EML 邮件 → Markdown：邮件头 + 正文 + 附件清单（--save-attachments 可选落盘）",
+    "subtitle_to_md": "SRT / WebVTT 字幕 → Markdown（带时间戳清单或 --merge-gap 合并段落）",
+    "ipynb_to_md": "Jupyter Notebook → Markdown（markdown + 代码块，可选输出/图片落盘）",
+    "structured_to_md": "JSON / XML / YAML → Markdown（对象转标题树，数组对象转表格）",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
