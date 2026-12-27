@@ -35,7 +35,7 @@ def test_every_command_has_a_script():
     scripts = cli.scripts_dir()
     assert sorted(cli.COMMANDS) == sorted(ALL_SCRIPTS)
     for name in cli.COMMANDS:
-        assert (scripts / f"{name}.py").is_file(), name
+        assert (scripts / cli.script_filename(name)).is_file(), name
 
 
 def test_scripts_dir_is_found_from_installed_layout():

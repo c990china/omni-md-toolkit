@@ -29,9 +29,18 @@ COMMANDS = {
     "ocr_llm": "扫描件 / 图片：渲染页面并交作业单，由当前模型看图写稿（不做 OCR）",
     "media_extract": "跨格式图片抽离落盘 + alt 作业单",
     "llm_review": "语义核对作业单：列出需按原文核对的点，交给当前模型处理",
+    "mcp": "MCP stdio 服务（逐行 NDJSON 的 JSON-RPC 2.0，暴露 convert/lint/reorganize/fix_tables/ad_clean）",
 }
 
+# 子命令名与脚本文件名不一致时的映射（默认 <子命令>.py）
+_SCRIPT_FILE_OVERRIDES = {"mcp": "mcp_server.py"}
+
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
+
+
+def script_filename(command):
+    """子命令名 -> scripts/ 下的脚本文件名。"""
+    return _SCRIPT_FILE_OVERRIDES.get(command, command + ".py")
 
 
 def scripts_dir() -> Path:
@@ -103,7 +112,7 @@ def main(argv=None):
             print(f"{name:<{width}}  {desc}")
         return 0
 
-    script = scripts_dir() / (ns.command + ".py")
+    script = scripts_dir() / script_filename(ns.command)
     sys.argv = [str(script), *ns.args]
     runpy.run_path(str(script), run_name="__main__")
     return 0

@@ -128,6 +128,68 @@ python scripts/ad_clean.py "a.md" --ad-image   # 广告水印清理（图片广�
 
 ---
 
+## MCP 服务（mcp）
+
+内置一个**纯标准库**的 MCP（Model Context Protocol）stdio 服务，让 Claude Desktop / Cursor 等 MCP 客户端直接调用本工具集的 Markdown 能力：
+
+```bash
+omni-md-toolkit mcp            # 启动 stdio 服务（逐行 NDJSON 的 JSON-RPC 2.0）
+omni-md-toolkit mcp --help     # 查看暴露的工具清单
+```
+
+暴露 5 个工具，均以文件路径 `path` 作为必需参数：
+
+| 工具 | 作用 | 可选参数 |
+| --- | --- | --- |
+| `convert` | 任意受支持文档 → 整理后的 Markdown 文本 | `pdf_engine`、`clean`、`keep_decor` |
+| `lint` | Markdown 只读体检 → JSON 问题列表 | `source`、`max_per_rule` |
+| `reorganize` | 版式自整理（断行、标题层级、空行） | `dedup`、`proj_md` |
+| `fix_tables` | 修复损坏 / 列数不齐的 GFM 表格 | `collapse` |
+| `ad_clean` | 清理文字型广告行 | `keywords` |
+
+客户端配置示例（Claude Desktop，`claude_desktop_config.json`）：
+
+```json
+{
+  "mcpServers": {
+    "omni-md-toolkit": {
+      "command": "omni-md-toolkit",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Cursor（`.cursor/mcp.json`）同理：
+
+```json
+{
+  "mcpServers": {
+    "omni-md-toolkit": {
+      "command": "omni-md-toolkit",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+未安装命令行入口时，也可以直接指向脚本：
+
+```json
+{
+  "mcpServers": {
+    "omni-md-toolkit": {
+      "command": "python",
+      "args": ["scripts/mcp_server.py"]
+    }
+  }
+}
+```
+
+服务只走 stdio：stdout 仅输出协议帧，日志写 stderr；`tools/call` 结果放在 `content: [{type: "text", text: ...}]`，出错返回 `isError: true` 与可读原因。
+
+---
+
 ## 目录结构
 
 ```
@@ -226,7 +288,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 92 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块、MCP 服务与各工具单测
 ruff check src scripts tests
 ```
 
