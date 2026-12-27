@@ -1,0 +1,15 @@
+- id: omni-md-lint
+  name: omni-md-lint
+  description: Markdown 质量门禁（34 条规则只读体检，E 级阻断）
+  entry: python -m omni_md_toolkit.cli md_lint
+  language: python
+  files: \.md$
+  pass_filenames: true
+
+- id: omni-md-fix-tables
+  name: omni-md-fix-tables
+  description: 修复被合并单元格污染或缺少分隔行的 Markdown 表格（写入磁盘）
+  entry: python -m omni_md_toolkit.cli fix_tables --apply
+  language: python
+  files: \.md$
+  pass_filenames: true

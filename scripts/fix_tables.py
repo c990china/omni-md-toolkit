@@ -173,16 +173,23 @@ def fix_file(path, apply=False, collapse=True):
 
 def main():
     ap = argparse.ArgumentParser(description="Markdown 表格事后修复（把坏表修回合法 GFM 表格）")
-    ap.add_argument("path", help="单个 .md 文件，或包含 .md 的目录")
+    ap.add_argument("path", nargs="+", help=".md 文件或包含 .md 的目录，可传多个")
     ap.add_argument("-r", "--recursive", action="store_true", help="目录模式递归子目录")
     ap.add_argument("--apply", action="store_true", help="真正写入（默认只预览）")
     ap.add_argument("--no-collapse", action="store_true",
                     help="跳过「折叠相邻重复单元格」这一步（表格本身正常、只是相邻列同值时用）")
     a = ap.parse_args()
 
-    targets = _iter_targets(a.path, a.recursive)
+    targets = []
+    seen = set()
+    for path in a.path:
+        for f in _iter_targets(path, a.recursive):
+            key = os.path.normcase(os.path.abspath(f))
+            if key not in seen:
+                seen.add(key)
+                targets.append(f)
     if not targets:
-        sys.stderr.write("[错误] 没找到 .md 文件：%s\n" % a.path)
+        sys.stderr.write("[错误] 没找到 .md 文件：%s\n" % ", ".join(a.path))
         return 1
 
     changed_n = 0

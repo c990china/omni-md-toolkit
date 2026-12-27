@@ -1,0 +1,41 @@
+name: Markdown Lint (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      paths:
+        description: 传给 md_lint 的目标路径，多个用空格分隔（默认整个仓库）
+        required: false
+        type: string
+        default: "."
+      strict:
+        description: 为 true 时将 warning 也视为失败（等价于 --fail-on warning）
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  md-lint:
+    name: md_lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install omni-md-toolkit
+        run: python -m pip install omni-md-toolkit
+      - name: Run md_lint
+        env:
+          LINT_PATHS: ${{ inputs.paths }}
+          STRICT: ${{ inputs.strict }}
+        run: |
+          extra=()
+          if [ "$STRICT" = "true" ]; then
+            extra=(--fail-on warning)
+          fi
+          # shellcheck disable=SC2086
+          omni-md-toolkit md_lint $LINT_PATHS "${extra[@]}"

@@ -213,6 +213,32 @@ docker run --rm -v "${PWD}:/work" omni-md-toolkit doctor
 - run: omni-md-toolkit pipeline ./docs --out ./md_out --jobs 2 --json
 ```
 
+### 接入你自己的仓库（pre-commit / GitHub Action）
+
+本仓库自带 `.pre-commit-hooks.yaml` 与可复用工作流 `.github/workflows/md-lint-reusable.yml`，其他仓库可以直接把 Markdown 质量门禁接进提交与 CI。完整说明与更多示例见 [docs/pre-commit.md](docs/pre-commit.md)。
+
+```yaml
+# .pre-commit-config.yaml
+repos:
+  - repo: https://github.com/c990china/omni-md-toolkit
+    rev: v1.4.0
+    hooks:
+      - id: omni-md-lint
+      - id: omni-md-fix-tables    # 可选：--apply 修复坏表格
+```
+
+```yaml
+# .github/workflows/md-lint.yml
+jobs:
+  md-lint:
+    uses: c990china/omni-md-toolkit/.github/workflows/md-lint-reusable.yml@v1.4.0
+    with:
+      paths: "docs README.md"   # 默认 "."
+      strict: false             # true 等价于 --fail-on warning
+```
+
+本地等价命令：`omni-md-toolkit md_lint a.md b.md`（支持一次传多个文件/目录；`--fail-on warning` 为严格模式）。
+
 ---
 ## 目录结构
 
@@ -325,7 +351,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 147 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
+pytest                       # 154 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

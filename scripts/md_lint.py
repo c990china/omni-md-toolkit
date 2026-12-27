@@ -8,6 +8,7 @@ Markdown 做体检，输出「规则码 + 行号 + 原文片段」的清单，�
 
 用法：
   python md_lint.py "a.md"                       # 单文件体检
+  python md_lint.py "a.md" "b.md"                # 一次体检多个文件（pre-commit 传参形态）
   python md_lint.py "待整理目录" [-r]             # 目录下所有 .md（-r 递归）
   python md_lint.py "a.md" --source "a.docx"      # 附带无损比对（docx/pdf/txt）
   python md_lint.py "目录" --source-ext docx      # 目录模式下自动按同名源文件比对
@@ -640,10 +641,21 @@ def lint_file(path, opt):
 
 
 def collect_targets(target, opt):
-    if os.path.isfile(target):
-        return [target]
-    pat = os.path.join(target, "**", "*.md") if opt.recursive else os.path.join(target, "*.md")
-    return sorted(glob.glob(pat, recursive=opt.recursive))
+    targets = [target] if isinstance(target, str) else list(target)
+    files = []
+    seen = set()
+    for t in targets:
+        if os.path.isfile(t):
+            cand = [t]
+        else:
+            pat = os.path.join(t, "**", "*.md") if opt.recursive else os.path.join(t, "*.md")
+            cand = sorted(glob.glob(pat, recursive=opt.recursive))
+        for f in cand:
+            key = os.path.normcase(os.path.abspath(f))
+            if key not in seen:
+                seen.add(key)
+                files.append(f)
+    return files
 
 
 def print_report(rep, opt):
@@ -695,7 +707,7 @@ def print_rules():
 def main():
     ap = argparse.ArgumentParser(
         description="MD 自整理体检（只读扫描，绝不修改文件）")
-    ap.add_argument("target", nargs="?", help="待体检的 .md 文件或目录")
+    ap.add_argument("targets", nargs="*", help="待体检的 .md 文件或目录，可传多个")
     ap.add_argument("-r", "--recursive", action="store_true", help="目录模式下递归子目录")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
     ap.add_argument("--source", default=None,
@@ -714,14 +726,14 @@ def main():
     if a.list_rules:
         print_rules()
         return 0
-    if not a.target:
+    if not a.targets:
         ap.error("缺少待体检目标；用 --list-rules 查看规则码表")
 
     opt = a
 
-    files = collect_targets(a.target, opt)
+    files = collect_targets(a.targets, opt)
     if not files:
-        sys.stderr.write("[错误] 未找到任何 .md：%s\n" % a.target)
+        sys.stderr.write("[错误] 未找到任何 .md：%s\n" % ", ".join(a.targets))
         return 3
 
     ignored = set(x.strip().upper() for x in a.ignore.split(",") if x.strip())
