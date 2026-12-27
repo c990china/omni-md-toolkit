@@ -505,6 +505,37 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 空查询、无命中、空目录均干净返回（退出码 0，结果为空）；参数或输入错误退出码 2。
 
+## 配置文件（config）
+
+项目根目录可放置统一的 `.omni.toml`（也可用 `--config PATH` 显式指定）。生效顺序为 **内置默认值 → 配置文件 → 环境变量**：
+
+```toml
+[defaults]
+out_dir = "out"        # convert 未指定 -o 时的默认输出目录
+lang = "zh"
+jobs = 1
+verbose = false
+
+[paths]                # 输入/输出路径别名（任意字符串键值）
+input = "docs"
+output = "dist"
+
+[lint]
+fail_on = "error"      # md_lint 判定失败门槛：error / warning / none
+```
+
+```bash
+omni-md-toolkit config show                     # 打印生效配置与来源
+omni-md-toolkit config show --json              # 机器可读（含 precedence / file / env / effective）
+omni-md-toolkit config validate                 # 校验语法与取值；未知键给警告
+omni-md-toolkit config validate --strict        # 未知键/警告也返回退出码 1
+```
+
+- 环境变量覆盖：`OMNI_OUT_DIR`、`OMNI_LANG`、`OMNI_JOBS`、`OMNI_VERBOSE`、`OMNI_LINT_FAIL_ON`。
+- 文件不存在 / 空文件时 `show` 使用默认值（`validate` 报未找到）；非法 TOML、类型错误或 `--strict` 下的未知键退出码为 1。
+- Python 3.11+ 使用标准库 `tomllib`；3.10 若未安装 `tomli` 会退回极简解析（节、字符串、整数、布尔值），遇到不支持语法时给出「需要 tomli 或 python3.11+」提示。
+- 不装包时等价写法：`python scripts/config_md.py show|validate ...`。
+
 ---
 
 ## 参与贡献
@@ -514,7 +545,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 285 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 298 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

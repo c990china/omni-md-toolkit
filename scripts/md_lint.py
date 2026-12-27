@@ -35,6 +35,7 @@ import json
 import glob
 import shutil
 import argparse
+import importlib.util
 from collections import Counter
 
 try:
@@ -692,6 +693,28 @@ def print_rules():
         print("%-12s %-4s %s" % (code, level, name))
 
 
+def _load_config_module():
+    try:
+        from omni_md_toolkit import config as _config
+        return _config
+    except ImportError:
+        cfg_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "src", "omni_md_toolkit", "config.py")
+        spec = importlib.util.spec_from_file_location("omni_md_toolkit_config_lint", cfg_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
+def _config_fail_on():
+    try:
+        cfg = _load_config_module().load_config()
+    except Exception:
+        return None
+    return cfg.effective.get("lint", {}).get("fail_on")
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="MD 自整理体检（只读扫描，绝不修改文件）")
@@ -704,12 +727,14 @@ def main():
                     help="目录模式：按同名同目录的该扩展名源文件做无损比对，如 docx")
     ap.add_argument("--source-dir", default=None,
                     help="目录模式：源文件所在目录（默认与 MD 同目录）")
-    ap.add_argument("--fail-on", choices=["error", "warning", "none"], default="error",
-                    help="判定失败的门槛（默认 error）")
+    ap.add_argument("--fail-on", choices=["error", "warning", "none"], default=None,
+                    help="判定失败的门槛（默认 error；.omni.toml 的 [lint] fail_on 可覆盖默认）")
     ap.add_argument("--max-per-rule", type=int, default=3, help="每条规则最多列几条样例")
     ap.add_argument("--ignore", default="", help="忽略的规则码，逗号分隔")
     ap.add_argument("--list-rules", action="store_true", help="打印规则码表后退出")
     a = ap.parse_args()
+    if a.fail_on is None:
+        a.fail_on = _config_fail_on() or "error"
 
     if a.list_rules:
         print_rules()
