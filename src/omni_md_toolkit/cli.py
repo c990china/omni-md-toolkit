@@ -31,6 +31,8 @@ COMMANDS = {
     "llm_review": "语义核对作业单：列出需按原文核对的点，交给当前模型处理",
     "md2html": "反向转换：Markdown → 自包含单文件 HTML（目录 / 表格 / 代码 / 图片内联）",
     "md2docx": "反向转换：Markdown → Word (.docx)（标题样式 / 表格 / 代码 / 图片）",
+    "doctor": "环境自检：Python 版本、关键依赖、Word COM、目录可写性（--json 机器可读）",
+    "completion": "生成 Shell 补全脚本（bash / zsh / powershell）",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
@@ -147,3 +149,4 @@ def main(argv=None):
 
 if __name__ == "__main__":
     sys.exit(main())
+

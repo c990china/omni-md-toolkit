@@ -16,6 +16,7 @@ ALL_SCRIPTS = [
     "extract_text_pdf", "fix_tables", "kindle_to_md", "llm_review", "md_lint",
     "md_reorganizer", "media_extract", "ocr_llm", "pipeline",
     "md2html", "md2docx",
+    "doctor", "completion",
 ]
 
 
@@ -167,3 +168,4 @@ def sample_pdf(tmp_path):
 @pytest.fixture
 def sample_epub(tmp_path):
     return make_epub(tmp_path / "book.epub")
+
