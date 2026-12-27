@@ -507,6 +507,29 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ---
 
+## HTML 报告（report）
+
+把 `md_lint` 体检、`corpus_stats` 语料统计和 `eval` 检索评估结果汇总成一个**单文件、可离线打开**的 HTML 报告。纯标准库（字符串模板 + `html.escape`），不引入 jinja2，也不加载任何外部资源：
+
+```bash
+# 先分别生成机器可读结果（也可把 .md 文件或目录直接传给 --lint）
+omni-md-toolkit md_lint ./docs --json > lint.json
+omni-md-toolkit eval --corpus ./docs --gold gold.jsonl --json > eval.json
+
+# 组合渲染成一个离线 HTML 报告
+omni-md-toolkit report --lint lint.json --stats ./docs --eval eval.json -o report.html --title "语料体检报告"
+
+# 只统计目录，且不内联样式（纯结构 HTML）
+python scripts/report_md.py --stats ./docs -o report.html --no-css
+```
+
+- 输入可任意组合（至少提供一个）：`--lint FILE`、`--stats DIR`、`--eval FILE`；未提供的部分在报告中注明「已跳过」。
+- 报告包含顶部摘要卡片（问题数 / 文件数 / 字符数）、问题表格（文件 / 规则 / 级别 / 行号 / 消息，按 E/W/I 着色）、语料统计表、逐文件明细与检索评估表。
+- 所有文件名、消息、标题等动态内容均经 HTML 转义，输入里的 `<script>` 等载荷不会原样进入页面。
+- 边界：未给任何输入时打印用法提示并以退出码 `2` 结束；输入文件缺失、非法 JSON、目录为空或输出路径为目录时干净报错（退出码 `1`），不输出 traceback。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -514,7 +537,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 285 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 298 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
