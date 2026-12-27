@@ -43,6 +43,17 @@ Word / Excel / PPT / PDF（文本型 + 扫描型）/ 图片 / 网页 / 邮件 / 
 | PDF | 扫描型 `.pdf` / 纯图片 | 渲染页面 → 当前模型看图写稿（**零 OCR、零密钥**） |
 | 电子书 | `.azw3` `.mobi` `.kf8` `.epub` | 本地原生解包 + XHTML DOM 抽取 |
 
+### 支持的输入格式（补充）
+
+以下脚本均为独立可跑（`python scripts/<脚本>.py`），并已在 `omni-md-toolkit` 注册同名子命令；纯标准库实现（YAML 可选依赖 pyyaml）。
+
+| 格式 | 脚本 / 子命令 | 说明与用法 |
+|---|---|---|
+| `.eml` 邮件 | `eml_to_md` | 邮件头 + 正文（纯文本优先，HTML 转 MD）+ 附件清单；`eml_to_md <in.eml> [-o out.md] [--save-attachments DIR]` |
+| `.srt` / `.vtt` 字幕 | `subtitle_to_md` | 带时间戳清单，或 `--merge-gap 1.5` 合并成段落；`subtitle_to_md <in.srt\|vtt> [-o out.md] [--merge-gap 1.5]` |
+| `.ipynb` Notebook | `ipynb_to_md` | markdown cell 原样 + 代码块；`--with-outputs` 保留纯文本输出，`--extract-images DIR` 图片落盘；`ipynb_to_md <in.ipynb> [-o out.md] [--with-outputs]` |
+| `.json` / `.xml` / `.yaml` | `structured_to_md` | 对象转键值/标题树，对象数组转 GFM 表格；`structured_to_md <in.json\|xml\|yaml> [-o out.md]` |
+
 ---
 
 ## 安装
@@ -67,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 14 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -240,7 +251,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 14 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -325,7 +336,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 147 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、RAG 分块与各工具单测
+pytest                       # 164 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
