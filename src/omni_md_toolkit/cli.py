@@ -38,6 +38,7 @@ COMMANDS = {
     "ipynb_to_md": "Jupyter Notebook → Markdown（markdown + 代码块，可选输出/图片落盘）",
     "structured_to_md": "JSON / XML / YAML → Markdown（对象转标题树，数组对象转表格）",
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token 策略，结构安全边界）",
+    "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
