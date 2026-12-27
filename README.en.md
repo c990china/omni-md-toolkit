@@ -120,7 +120,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks  # conver
 
 ## Contributing
 
-Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (77 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (84 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
