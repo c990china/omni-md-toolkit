@@ -128,6 +128,25 @@ python scripts/ad_clean.py "a.md" --ad-image   # 广告水印清理（图片广�
 
 ---
 
+## XLSX 转 Markdown（xlsx_to_md）
+
+纯标准库（`zipfile` + `xml.etree`）解析 OOXML，不依赖 openpyxl / pandas。每个工作表输出一段 Markdown：`## <sheet 名>` + GFM 表格。子命令 `omni-md-toolkit xlsx_to_md`，也可直接 `python scripts/xlsx_to_md.py`。
+
+```bash
+python scripts/xlsx_to_md.py "报表.xlsx"                          # 输出同名 报表.md
+python scripts/xlsx_to_md.py "报表.xlsx" -o out.md --sheet "明细"  # 只导指定工作表
+python scripts/xlsx_to_md.py "报表.xlsx" --max-rows 50            # 截断数据行并加省略说明
+python scripts/xlsx_to_md.py "报表.xlsx" --json                   # 结构化 sheets → rows
+```
+
+- 单元格：共享字符串表、内联字符串、数字、公式缓存值（无缓存留空）、布尔（`TRUE` / `FALSE`）、空单元格占位；列数按全体最大列对齐。
+- 日期：按 `styles.xml` 的 numberFormat 粗判日期并格式化；`--raw-numbers` 保留原始数值。
+- 合并单元格：默认只保留左上角首值、其余置空；`--merge-fill` 用首值填满整个区域。
+- 隐藏工作表默认跳过（`--include-hidden` 打开）；完全空行跳过。
+- 边界：空工作簿输出空文件；单格表正常成表；损坏/非法 zip 与缺文件给中文干净报错（退出码 1）。
+
+---
+
 ## 目录结构
 
 ```
@@ -226,7 +245,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 77 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                       # 90 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
