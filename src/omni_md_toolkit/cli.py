@@ -17,6 +17,7 @@ from . import __version__
 COMMANDS = {
     "convert": "单文件统一入口：任意格式 → 同名 .md（转换 → 自整理 → 清理 → 门禁）",
     "pipeline": "目录级批量流水线（转换 → 自整理 → 清理 → 门禁 → 汇总报告）",
+    "ingest": "增量摄取清单：按 sha256 只对新增 / 变更的 Markdown 重新分块或触发回调",
     "md_reorganizer": "版式自整理内核：断行、标题层级、表格保护与修补（幂等）",
     "md_lint": "质量门禁：34 条规则的只读体检，E/W/I 三级（--json 机器可读）",
     "fix_tables": "Markdown 表格事后修复（默认只预览，--apply 才写盘）",
