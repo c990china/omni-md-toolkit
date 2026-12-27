@@ -217,6 +217,9 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 单个超过 `--max-chars` 的代码块、表格或段落会整体保留在同一 chunk 中，避免截断语法或词句。
 
+更多集成示例（LangChain / LlamaIndex / Haystack）与完整索引见 [examples/README.md](examples/README.md)；
+其中三个框架示例均为 **mock / 未接真实框架** 的数据结构演示，未做真实框架验证。
+
 ---
 
 ## 参与贡献
