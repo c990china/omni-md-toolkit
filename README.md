@@ -438,6 +438,28 @@ python scripts/dedupe_md.py "docs" -r --delete --confirm           # 危险：�
 
 ---
 
+## 增量摄取（ingest）
+
+批量 Markdown 语料可先建立内容清单，之后只对**新增 / 变更**的文件重新分块或触发回调，避免每次全量重跑。纯标准库实现，无需额外依赖：
+
+```bash
+# 默认 dry-run：只输出「新增 X / 变更 Y / 未变 Z / 删除 D」差异，不写盘
+omni-md-toolkit ingest --dir "语料目录" --recursive
+
+# 写入清单（默认 .ingest.json），并对新增 / 变更文件本地分块输出到 --out（保留相对路径结构）
+omni-md-toolkit ingest --dir "语料目录" --recursive --apply --chunk --out "out"
+
+# 或执行自定义回调，{file} 为变更文件的占位符
+omni-md-toolkit ingest --dir "语料目录" --recursive --apply --cmd "python chunk.py {file}"
+
+# 机器可读输出
+omni-md-toolkit ingest --dir "语料目录" --json
+```
+
+清单记录每个 `.md` 文件的相对路径、`sha256`、`mtime` 与大小；内容是否变更以 `sha256` 为准，删除的文件会自动从清单剔除。目录不存在会干净报错，清单损坏时会提示并从空清单重建。不装包时等价写法为 `python scripts/ingest_manifest.py --dir ...`（或 `python scripts/ingest.py`）。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -445,7 +467,7 @@ python scripts/dedupe_md.py "docs" -r --delete --confirm           # 危险：�
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 244 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 254 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
