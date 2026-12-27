@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 30 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -284,6 +284,25 @@ omni-md-toolkit merge a.md b.md --toc --title "合集" -o merged.md
 - `merge`：按给定顺序拼接多个文件，块间空行分隔；`--toc` 复用目录逻辑，`--title` 生成 `# 标题` 与说明行。
 - 输入文件不存在、为空或解析失败时输出中文错误并以退出码 `1` 结束。
 
+## YAML frontmatter（frontmatter）
+
+读写 Markdown 文件开头的 YAML frontmatter，纯标准库实现（不依赖 PyYAML，仅支持常用子集：字符串与引号、数字、布尔、简单列表 `- item` / `[a, b]`、嵌套一层映射）。解析与写回以 `scripts/frontmatter.py` 为准；w18 的 `meta_extract.py` 若存在，其 `title/author/date/keywords` 的简单 `key: value` 口径与此保持一致。
+
+```bash
+python scripts/frontmatter.py get doc.md                   # 打印整段（YAML 文本）
+python scripts/frontmatter.py get doc.md --json            # 结构化 JSON
+python scripts/frontmatter.py get doc.md title             # 打印单个值（缺失退出码 1）
+python scripts/frontmatter.py set doc.md draft true        # 自动类型化（布尔/数字）
+python scripts/frontmatter.py set doc.md code 007 --raw    # --raw 强制字符串
+python scripts/frontmatter.py set doc.md draft --delete    # 删除键（无需 VALUE）
+python scripts/frontmatter.py check doc.md --strict        # 校验语法，有问题退出码 1
+```
+
+- `set`：文件无 frontmatter 时在首行创建 `---` 块；更新保留原有正文、CRLF 换行与 UTF-8 BOM；`VALUE` 与 `--delete` 互斥，既没给 VALUE 也没给 `--delete` 会干净报错。
+- `check`：检查非法缩进、未闭合引号 / 列表 / `---`、重复 key、tab 缩进；不加 `--strict` 只报告不失败。
+- 边界：无 frontmatter / 空文件按空数据处理；frontmatter 不在文件开头时当普通正文；非 UTF-8 文件干净报错。
+- 也注册为子命令：`omni-md-toolkit frontmatter get doc.md title`。
+
 ---
 
 ## 目录结构
@@ -312,8 +331,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 31 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -445,7 +463,7 @@ python scripts/dedupe_md.py "docs" -r --delete --confirm           # 危险：�
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 244 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 279 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

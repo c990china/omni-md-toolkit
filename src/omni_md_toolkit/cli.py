@@ -40,6 +40,7 @@ COMMANDS = {
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token 策略，结构安全边界）",
     "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
     "corpus_stats": "语料统计：md 语料目录总览（规模、结构、质量、语言占比、分块预览）",
+    "frontmatter": "YAML frontmatter 读写与校验（get/set/check，纯标准库）",
     "toc": "生成 Markdown 目录（GitHub 风格锚点，支持深度与有序列表）",
     "split": "按指定标题级别把 Markdown 拆成多个文件（可生成 index.md）",
     "merge": "按顺序合并多个 Markdown（空行分隔，可选目录与标题）",
