@@ -108,6 +108,23 @@ omni-md-toolkit convert "扫描件.pdf"     # 第 2 步：重跑即自动合并 
 
 支持断点续跑：已存在的逐页稿自动跳过，中断后随时继续。
 
+### 大文件流式转换（`convert --stream`）
+
+几十 MB 的单文件 `.md` / `.txt` 可用 `--stream` 按块读写，内存占用有界，不再整文件读入：
+
+```bash
+omni-md-toolkit convert "大文件.md" --stream
+omni-md-toolkit convert "大文件.txt" --stream --chunk-size 262144 --progress 1 --stats
+omni-md-toolkit convert "大文件.md" --stream --max-bytes 10485760                    # 超过 10MB 截断并提示
+omni-md-toolkit convert "大文件.md" --stream --max-bytes 10485760 --fail-on-large   # 超过直接报错
+```
+
+- `--stream` **只支持纯文本输入（`.md` / `.txt`）**；`.html`、`.docx`、`.pdf` 等走 markitdown / 本地引擎的格式不支持，传入会明确报错并以退出码 1 结束。
+- 流式模式只做增量 UTF-8 解码（多字节字符不被块边界切断）、文件开头 BOM 只去一次、保留 CRLF 原样写盘；自整理（`full_reorganize` + 广告清理）与质量门禁都需要全文，因此 `--stream` 会**跳过自整理/门禁**并在 stderr 提示。
+- `--chunk-size` 为读取块大小（字节，默认 1MB 即 1048576）；`--max-bytes N` 默认不限，超过时截断到前 N 个输入字节并在 stderr 提示；`--fail-on-large` 改为直接报错（退出码 1）。
+- `--progress [MB]` 每处理 N MB 向 stderr 打一行进度（默认 1MB，可写成 `--progress 0.5`），stdout 不混入进度。
+- `--stats` 在 stdout 输出一行 JSON：`{input_bytes, output_bytes, elapsed_ms, peak_kb}`（`peak_kb` 用 `tracemalloc` 测量）；与 `--json` 同用时并入摘要的 `stats` 字段。
+
 ---
 
 ## 核心设计：两段式交付
@@ -336,7 +353,7 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 164 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 171 个测试：入口分发、docx/pptx/pdf/epub 端到端、大文件流式转换、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
