@@ -283,9 +283,36 @@ def _emit_json(src, out_path, rc, started, status, gate_ran=False, gate_passed=N
     sys.stdout.flush()
 
 
+def _config_out_dir():
+    try:
+        from omni_md_toolkit import config as _config
+    except ImportError:
+        cfg_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "src", "omni_md_toolkit", "config.py")
+        spec = importlib.util.spec_from_file_location("omni_md_toolkit_config_convert", cfg_path)
+        _config = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_config)
+    try:
+        cfg = _config.load_config()
+    except Exception:
+        return None
+    out_dir = cfg.effective.get("defaults", {}).get("out_dir", "")
+    if not out_dir:
+        return None
+    if not os.path.isabs(out_dir):
+        out_dir = os.path.join(str(cfg.project_dir), out_dir)
+    return out_dir
+
+
 def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=False, src_for_loss=None, pdf_engine="extract_text", pages_dir=None, dpi=200, keep_decor=False, json_output=False):
     started = time.time()
-    out_path = out or (os.path.splitext(src)[0] + ".md")
+    if out is None:
+        out = os.path.splitext(src)[0] + ".md"
+        out_dir = _config_out_dir()
+        if out_dir:
+            out = os.path.join(out_dir, os.path.basename(out))
+    out_path = out
 
     def finish(rc, status, gate_ran=False, gate_passed=None, gate_rc=None, error=None):
         if json_output:
