@@ -358,6 +358,30 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ---
 
+## 脱敏（redact）
+
+入库、送 RAG 或送 LLM 前，可先用 `redact` 扫出 Markdown 中的密钥与个人信息并打码（纯标准库 `re`，默认只预览不写文件）：
+
+```bash
+# 预览报告（不修改文件）
+omni-md-toolkit redact "报告.md"
+
+# 就地写回；--backup 先生成 <文件>.bak
+omni-md-toolkit redact "报告.md" --apply --backup
+
+# JSON 报告：{file, hits:[{kind,line,col,masked}], total}；--region cn 启用中国手机号；--mask partial 保留首尾
+omni-md-toolkit redact "报告.md" --json --region cn --mask partial
+
+# 也可直接跑独立脚本
+python scripts/redact_md.py "报告.md" --apply
+```
+
+- **检测类别**：密钥（AWS `AKIA…`、GitHub `ghp_…`/`github_pat_…`、OpenAI 风格 `sk-…`、`-----BEGIN … PRIVATE KEY-----` 块、`Authorization: Bearer …`、`password=`/`passwd=`/`secret=`/`api_key=` 赋值）；个人信息（邮箱、`--region cn` 时的中国手机号、带校验位的 18 位身份证号、通过 Luhn 校验的 16–19 位银行卡号）。
+- **掩码**：`--mask full`（默认 `[REDACTED:KIND]`）或 `--mask partial`（保留首尾各 2–4 位，中间 `***`）。对已打码文本重复执行不会重复命中或改写。
+- **边界**：空文件正常返回；代码块内同样检测；大文件逐行流式处理；非法 UTF-8 以退出码 1 返回中文报错、不改原文件。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -365,7 +389,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 185 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 202 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块、脱敏与各工具单测
 ruff check src scripts tests
 ```
 
