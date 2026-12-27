@@ -44,6 +44,7 @@ COMMANDS = {
     "split": "按指定标题级别把 Markdown 拆成多个文件（可生成 index.md）",
     "merge": "按顺序合并多个 Markdown（空行分隔，可选目录与标题）",
     "dedupe": "语料近重复检测：SimHash/MinHash 聚类找重复 Markdown（默认只读干跑）",
+    "hybrid": "混合检索：词法 + 短语 + 可选向量召回，RRF / 线性融合（纯标准库）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
@@ -51,6 +52,7 @@ _SCRIPT_ALIASES = {
     "toc": "toc_md",
     "split": "split_md",
     "merge": "merge_md",
+    "hybrid": "hybrid_search",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")

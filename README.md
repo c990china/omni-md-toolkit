@@ -244,6 +244,27 @@ python scripts/search_md.py --dir "语料目录" -r "关键词" --files         
 - 自动跳过二进制文件与超过 `--max-file`（默认 5MB）的大文件；UTF-8 解码容错。
 - 无命中退出码 0 并打印「未找到」；目录不存在 / 正则无效退出码 1 并给出清晰报错。
 - 也注册为子命令：`omni-md-toolkit search_md --dir "语料目录" -r "关键词"`。
+
+## 混合检索（hybrid）
+
+多路召回 + 融合排序（纯标准库）：词法（内置 TF-IDF）+ 子串/精确短语 + 可选外部向量召回（余弦相似度）：
+
+```bash
+python scripts/hybrid_search.py --dir "语料目录" -r "关键词"                      # 默认 RRF 融合
+python scripts/hybrid_search.py --dir "语料目录" -r "关键词" --top 5 --json      # 前 5 条 + JSON 结构
+python scripts/hybrid_search.py --dir "语料目录" -r "关键词" --rrf-k 60          # RRF 常数 k
+python scripts/hybrid_search.py --dir "语料目录" -r "关键词" --method linear --weights 0.6,0.4
+python scripts/hybrid_search.py --dir "语料目录" -r "关键词" --snippet           # 截取命中片段
+python scripts/hybrid_search.py --dir "语料目录" -r "关键词" \
+  --vectors vec.jsonl --query-vector "0.1,0.2,0.3"                              # 三路召回
+```
+
+- 融合方式：`--method rrf`（默认，`score = Σ 1/(k + rank)`，`--rrf-k` 默认 60）或 `--method linear`（各路分数归一化后按 `--weights` 加权求和；权重个数须等于召回路数）。
+- 向量文件为 JSONL，每行 `{doc_id, vector}`；查询向量用 `--query-vector` 传入，或放一行 `{"doc_id": "__query__", "vector": [...]}`。
+- `--json` 输出 `{"hits": [{"id", "path", "score", "sources": {"bm25": rank, ...}}]}`；`--top N` 取前 N 条（默认 10，0 不限）；`--snippet [N]` 截取命中片段（默认 120 字符）。
+- 空查询、空语料、向量文件为空 / 缺维度 / 维度不一致、权重个数不符均以退出码 1 给出清晰中文报错。
+- 也注册为子命令：`omni-md-toolkit hybrid --dir "语料目录" -r "关键词"`。
+
 ## 语料统计（corpus_stats）
 
 给一个 Markdown 语料目录做总览统计，帮助判断语料规模与质量、指导分块参数（纯标准库、只读扫描，绝不修改文件）：
@@ -445,7 +466,7 @@ python scripts/dedupe_md.py "docs" -r --delete --confirm           # 危险：�
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 244 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 262 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块、混合检索与各工具单测
 ruff check src scripts tests
 ```
 
