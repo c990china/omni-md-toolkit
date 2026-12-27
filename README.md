@@ -53,6 +53,24 @@ Word / Excel / PPT / PDF（文本型 + 扫描型）/ 图片 / 网页 / 邮件 / 
 | `.srt` / `.vtt` 字幕 | `subtitle_to_md` | 带时间戳清单，或 `--merge-gap 1.5` 合并成段落；`subtitle_to_md <in.srt\|vtt> [-o out.md] [--merge-gap 1.5]` |
 | `.ipynb` Notebook | `ipynb_to_md` | markdown cell 原样 + 代码块；`--with-outputs` 保留纯文本输出，`--extract-images DIR` 图片落盘；`ipynb_to_md <in.ipynb> [-o out.md] [--with-outputs]` |
 | `.json` / `.xml` / `.yaml` | `structured_to_md` | 对象转键值/标题树，对象数组转 GFM 表格；`structured_to_md <in.json\|xml\|yaml> [-o out.md]` |
+| `.csv` / `.tsv` 表格 | `csv_to_md` | CSV/TSV → GFM 表格（分隔符嗅探、转义、`--no-header`、`--max-rows`、`--json`）；`csv_to_md <in.csv\|tsv\|-> [-o out.md]` |
+
+### CSV/TSV 转 Markdown 表格（csv_to_md）
+
+纯标准库 `csv`，只做正向转换（CSV/TSV → GFM 表格）：
+
+```bash
+python scripts/csv_to_md.py "销售数据.csv"
+python scripts/csv_to_md.py "数据.tsv" -o "表格.md"
+python scripts/csv_to_md.py - --delimiter ";" --no-header --max-rows 50
+cat data.csv | python scripts/csv_to_md.py - --json
+```
+
+- 输入 `.csv` / `.tsv` / `-`（stdin）；`--delimiter auto|,|\t|;`（`auto` 用 `csv.Sniffer` 嗅探，失败回退逗号；`.tsv` 嗅探失败回退制表符）。
+- `--header` / `--no-header`（无表头生成 `列1 列2…`）；`--max-rows N` 截断数据行并附说明。
+- 单元格转义：`|` → `\|`、换行 → `<br>`、首尾空白用 `&nbsp;` 保留；引号、嵌入逗号、多行字段按 CSV 规则解析；列数不一致自动补空。
+- 编码 utf-8-sig（去 BOM）→ 回退 gbk；空文件输出空内容，二进制垃圾/无法解码时给出干净中文报错（退出码 1）。
+- `--json` 输出 `{header:[], rows:[[...]], total_rows:N}`（`rows` 为截断后的行，`total_rows` 为原始数据行数）。
 
 ---
 
@@ -365,7 +383,7 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 185 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 199 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、CSV/TSV 表格、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

@@ -18,6 +18,7 @@ ALL_SCRIPTS = [
     "pipeline", "structured_to_md", "subtitle_to_md", "chunk",
     "md2html", "md2docx",
     "doctor", "completion",
+    "csv_to_md",
 ]
 
 
