@@ -7,7 +7,7 @@
 
 **Turn any document into clean, well-formed, human-reviewable Markdown.**
 
-[中文说明](README.md) · [Contributing](CONTRIBUTING.md)
+[中文说明](README.md) · [Contributing](CONTRIBUTING.md) · [FAQ](FAQ.md) · [Architecture](docs/ARCHITECTURE.md) · [Performance](docs/PERFORMANCE.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 Word / Excel / PowerPoint / PDF (text and scanned) / images / web pages / email / legacy `.doc` / **Kindle e-books (azw3 / mobi / kf8 / epub)** — drop a file in and get a tidy `<name>.md` with tables intact and images saved next to it. Built on Microsoft's [markitdown](https://github.com/microsoft/markitdown) for the generic formats, with local engines for everything that markitdown handles poorly.
 

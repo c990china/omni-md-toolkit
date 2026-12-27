@@ -6,7 +6,7 @@
 [![PyPI](https://img.shields.io/pypi/v/omni-md-toolkit)](https://pypi.org/project/omni-md-toolkit/)
 **把任意文档一键转成干净、合规、可人工审阅的 Markdown。**
 
-[English](README.en.md) · [贡献指南 / Contributing](CONTRIBUTING.md)
+[English](README.en.md) · [贡献指南 / Contributing](CONTRIBUTING.md) · [FAQ](FAQ.md) · [架构 / Architecture](docs/ARCHITECTURE.md) · [性能 / Performance](docs/PERFORMANCE.md) · [路线图 / Roadmap](ROADMAP.md) · [更新日志 / Changelog](CHANGELOG.md)
 
 Word / Excel / PPT / PDF（文本型 + 扫描型）/ 图片 / 网页 / 邮件 / 旧版 `.doc` / **Kindle 电子书（azw3 / mobi / kf8 / epub）**——丢给它，产出排版工整、表格无损、图片规范落盘的同名 `.md`。
 
@@ -165,12 +165,22 @@ python scripts/ad_clean.py "a.md" --ad-image   # 广告水印清理（图片广�
 omni-md-toolkit/
 ├── README.md / README.en.md
 ├── LICENSE / NOTICE.md      # MIT；第三方组件与许可清单
+├── CHANGELOG.md             # 版本变更记录（Keep a Changelog）
+├── FAQ.md                   # 常见问题（中英对照）
+├── ROADMAP.md               # 面向 RAG 文档解析与 Markdown 工具的方向
 ├── pyproject.toml           # PyPI 打包配置（依赖以这里为准，requirements.txt 与之保持一致）
 ├── requirements.txt
 ├── 标题黑名单.txt             # 标题误判的可持续压制入口（每行一条）
 ├── SKILL.md                 # 给 AI 助手用的流程说明
 ├── docs/
-│   └── 版式自整理规范.md      # 排版目标态 + 34 条门禁规则表
+│   ├── 版式自整理规范.md      # 排版目标态 + 34 条门禁规则表
+│   ├── ARCHITECTURE.md      # 架构说明（中英双语，含 mermaid 流程图）
+│   ├── PERFORMANCE.md       # 可复现基准环境与实测结果
+│   └── demo.html            # 离线浏览器演示页（.txt / .md / .csv）
+├── examples/
+│   └── rag_ingest.py        # RAG 批量预处理示例（manifest + 标题感知分块）
+├── benchmarks/
+│   └── benchmark.py         # 合成样例可复现微基准
 ├── src/omni_md_toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
