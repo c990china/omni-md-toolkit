@@ -308,6 +308,29 @@ python scripts/meta_extract.py "a.md" --apply         # 把 frontmatter 写回�
 - 元数据启发式口径：标题取首个 H1（跳过代码围栏），否则用文件名主干；作者/日期支持已有 frontmatter 与正文常见模式（日期统一为 `YYYY-MM-DD`，文件名日期也会识别）；关键词取标题分词 + 正文高频词 Top-K；语言按中文字符占比判定（`zh` / `en` / `unknown`）。
 - 子命令等价写法：`omni-md-toolkit table_extract …` 与 `omni-md-toolkit meta_extract …`。
 
+### 目录与锚点（toc）
+
+`toc` 在原有 `--depth` / `--prefix` / `--ordered` 基础上，支持写回目录与锚点校验：
+
+```bash
+# 生成带 GitHub 风格 slug 锚点的链接目录（--links 为显式写法，默认即链接）
+python scripts/toc_md.py "长文.md" --links --depth 3
+
+# 写回文件：替换 <!-- toc --> … <!-- /toc --> 之间内容；没有标记则插到首个标题后（--write 同义）
+python scripts/toc_md.py "长文.md" --insert
+omni-md-toolkit toc "长文.md" --write
+
+# 校验文件内 [text](#anchor) 是否指向本文件存在的标题；--strict 缺失时退出码 1
+python scripts/toc_md.py "长文.md" --check --strict
+
+# 机器可读：{toc, anchors, missing}
+python scripts/toc_md.py "长文.md" --json
+```
+
+- slug 规则：小写、去标点、空格转 `-`，保留中文 / 字母 / 数字 / `-` / `_`，重复标题追加 `-1` / `-2`；标题里的行内代码、链接、强调先剥掉标记再算 slug。
+- 围栏代码块里的 `#` 与 `[x](#y)` 均不当作标题或链接；TOC 标记区块内的生成内容也不会被二次收录（重复 `--insert` 幂等）。
+- 无标题、空文件或只有代码块 `#` 时保持清晰中文报错；`--check` 在无标题文件上仍会报告缺失锚点。
+
 ---
 
 ## 目录结构
@@ -336,8 +359,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 38 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -537,7 +559,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 333 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 342 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
