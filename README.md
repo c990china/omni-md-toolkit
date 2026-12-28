@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -352,8 +352,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -461,6 +460,26 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ---
 
+## 导出 JSONL（jsonl）
+
+`jsonl` 复用 `chunking.chunk_markdown(strategy="heading")` 的标题与围栏代码块边界逻辑，把 Markdown 按标题切成「记录」并导出 JSONL，供 RAG / 导入器消费（默认按 h2 切、不打包、不做 overlap）：
+
+```bash
+omni-md-toolkit jsonl "报告.md" -o records.jsonl
+omni-md-toolkit jsonl "报告.md" --split h2 --max-chars 2000 --min-chars 20 -o records.jsonl
+omni-md-toolkit jsonl --dir docs --recursive --json -o records.jsonl
+omni-md-toolkit jsonl "报告.md" --include-frontmatter -o records.jsonl   # 依赖 scripts/frontmatter.py
+python scripts/jsonl_export.py "报告.md" --split h3
+```
+
+- **与 `chunk` 的差异**：`chunk` 输出 RAG 分块（`id/text/heading_path/char_start/char_end/token_count/oversize`），会按 `--max-chars` 打包并支持 overlap；`jsonl` 输出按标题切分的记录（`id/path/heading/heading_path/level/text/line_start/line_end`），默认按 h2 切、不打包、不做 overlap，行号由 chunk 的字符区间换算。
+- **切分开关**：`--split h1|h2|h3` 选择切段标题级别；`--max-chars N` 仅对超长段再按段落续切（不切围栏代码块，沿用 chunking 的结构保护边界）；`--min-chars N` 过滤空段/短段。
+- **`--include-frontmatter`**：把 frontmatter 解析结果合并进每条记录的 `meta` 字段；依赖 `scripts/frontmatter.py`，该脚本缺失时会以退出码 1 干净报错提示缺依赖（不自行解析）。
+- **稳定 `id`**：`path#heading-slug`，slug 与 `toc_md.base_slug` 同规则（小写、去标点、空格→`-`、保留中文/字母/数字），重复标题追加 `-1` / `-2`；无标题文件整篇一条记录、`heading` 为空、`id` 为 `path#`；空文件跳过。
+- **`--json` 统计**：输出 `{files, records, skipped}`（此时记录写到 `-o`）；`--dir DIR --recursive` 遍历目录（默认只扫顶层），`path` 为相对目录的 POSIX 路径。
+
+---
+
 ## 语料去重（dedupe）
 
 RAG 语料里常混入同一文档的多个副本（不同目录 / 命名 / 改了几段的旧版）。`dedupe` 纯标准库实现 SimHash 与 MinHash，按相似度聚类找出近重复 Markdown，默认**只读干跑、不删除任何文件**：
@@ -553,7 +572,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 375 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

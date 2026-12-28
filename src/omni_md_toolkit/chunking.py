@@ -38,6 +38,7 @@ from dataclasses import dataclass, field
 __all__ = [
     "Chunk",
     "chunk_markdown",
+    "iter_headings",
     "approx_token_count",
     "check_coverage",
 ]
@@ -468,6 +469,16 @@ def _build_chunk(text: str, start: int, end: int, path: list[str],
     )
 
 
+def iter_headings(text: str) -> list[tuple[int, str, int, list[str]]]:
+    """返回标题清单 ``[(level, title, char_start, heading_path), ...]``（忽略围栏代码块内 ``#``）。"""
+    atoms = _parse_atoms(text, keep_tables=True, keep_code=True)
+    out: list[tuple[int, str, int, list[str]]] = []
+    for atom in atoms:
+        if atom.kind == "heading" and atom.heading_path:
+            out.append((atom.level, atom.heading_path[-1], atom.start, list(atom.heading_path)))
+    return out
+
+
 def check_coverage(chunks: list[Chunk], text_length: int) -> dict:
     """校验 char_start/char_end 是否覆盖 ``[0, text_length)`` 且无空洞。
 
@@ -527,6 +538,7 @@ def chunk_markdown(
     keep_tables: bool = True,
     keep_code: bool = True,
     tokenizer: str = "heuristic",
+    boundary_levels: tuple[int, ...] = (2, 3),
 ) -> list[Chunk]:
     """把 Markdown 文本切成 RAG-ready 分块列表。
 
@@ -542,6 +554,7 @@ def chunk_markdown(
     keep_code: True 时围栏代码块整体保护，不在块内断开。
     tokenizer: ``heuristic``（默认，纯标准库 CJK 启发式）或 ``jieba``（按词边界，
         需要环境已安装 jieba）。
+    boundary_levels: heading 策略在哪些标题级别切段（默认 ``(2, 3)``）。
 
     返回 ``list[Chunk]``；每个 Chunk 的 ``text`` 严格等于 ``text[char_start:char_end]``。
     """
@@ -557,6 +570,10 @@ def chunk_markdown(
         raise ValueError("overlap_chars 不能为负数")
     if overlap_tokens < 0:
         raise ValueError("overlap_tokens 不能为负数")
+    boundary_levels = tuple(boundary_levels)
+    if not boundary_levels or any(not isinstance(lv, int) or not 1 <= lv <= 6
+                                  for lv in boundary_levels):
+        raise ValueError("boundary_levels 必须为 1-6 的整数序列且不能为空")
     if not text or not text.strip():
         return []
     jieba_bounds = _jieba_boundaries(text) if tokenizer == "jieba" else None
@@ -582,7 +599,7 @@ def chunk_markdown(
     if strategy == "heading":
         boundaries = [
             idx for idx, atom in enumerate(atoms)
-            if atom.kind == "heading" and atom.level in (2, 3)
+            if atom.kind == "heading" and atom.level in boundary_levels
         ]
         if not boundaries:
             groups.append((0, len(text)))
