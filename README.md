@@ -352,8 +352,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 35 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -546,6 +545,27 @@ omni-md-toolkit normalize "a.md" --apply
 
 ---
 
+## 批量替换与重写（md_rewrite）
+
+用一组**有序的字面量 / 正则规则**对单个 Markdown 或目录做批量替换与重写，纯标准库实现（`argparse` / `re` / `difflib` / `json` / `shutil` / `os`），不新增运行时依赖：
+
+```bash
+python scripts/md_rewrite.py "a.md" --replace OLD=NEW --diff     # 默认干跑，只预览差异
+python scripts/md_rewrite.py docs --recursive --rules rules.json --apply
+python scripts/md_rewrite.py docs --regex "(\\w+)\\W(\\d+)=\\2=\\1" --json --report out.json
+omni-md-toolkit md_rewrite docs --replace OLD=NEW --fail-on-change
+```
+
+- **默认干跑**：不加 `--apply` 绝不写盘，打印逐文件命中数与汇总；`--diff` 输出统一差异；`--json` 让 stdout 只输出一行 JSON（人类日志走 stderr）；`--report FILE` 把同一 JSON 写出到文件；`--fail-on-change` 在有待改写 / 已改写文件时退出码 2，适合 CI 门禁。
+- **规则来源与顺序**：`--rules FILE` 读取 JSON（`{"rules": [{"type": "literal"|"regex", "find": "...", "replace": "...", "enabled": true}]}`），随后按命令行顺序追加可重复的 `--replace OLD=NEW` / `--regex PATTERN=REPL`；按第一个 `=` 拆分（`NEW` 中可含 `=`）；逐行按声明顺序串行应用，每条规则每行至多一轮，不做不动点迭代；正则替换支持 `\1` / `\g<name>` 反向引用。
+- **代码保护**：默认跳过围栏代码块（``` / ~~~ 起止行）与行内反引号片段，只改写正文段；`--include-code` 关闭保护，对整行应用规则。
+- **备份与原子写回**：`--apply` 才写盘，且先全量扫描 / 预读 / 计算新内容（任何编码或规则错误即整体中止、零写盘），再把每个将变动文件的**原始字节**备份到默认 `<目录>/_md_rewrite_backup/<YYYYMMDD-HHMMSS>/`（或 `--backup DIR`，保留相对路径结构），最后用「同目录临时文件 + `os.replace`」逐文件原子写回；保留 UTF-8 无 BOM 与原行尾风格（CRLF / LF，按多数行尾判定），无变动时不创建备份目录。
+- **扫描与过滤**：默认处理 `*.md` / `*.markdown`（`--ext` 可覆盖，大小写不敏感），目录默认非递归（`--recursive` 递归）；自动跳过 `.git`、`_` 开头目录与 `_md_rewrite_backup`，`--ignore GLOB` 按相对路径排除；`--max-files` 超限报错退出 1，单文件超过 `--max-chars`（默认 5000000）跳过并计入 `skipped`。
+- **与现有工具的边界**：`normalize` 只做中文标点 / 全半角 / 零宽字符规范化，`ad_clean` 只清广告水印，`md_reorganizer` 只做版式自整理，`fix_tables` 只修表格；`md_rewrite` 提供的是**用户自定义规则的批量文本重写 + 差异预览 + 备份**，不改写其他工具的专用逻辑。
+- 退出码：0 正常（含干跑与 `--apply`）；1 路径 / 规则 / 编码 / 写盘错误；2 argparse 参数错误或 `--fail-on-change` 命中。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -553,7 +573,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 395 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
