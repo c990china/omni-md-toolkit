@@ -324,6 +324,31 @@ python scripts/meta_extract.py "a.md" --apply         # 把 frontmatter 写回�
 - 元数据启发式口径：标题取首个 H1（跳过代码围栏），否则用文件名主干；作者/日期支持已有 frontmatter 与正文常见模式（日期统一为 `YYYY-MM-DD`，文件名日期也会识别）；关键词取标题分词 + 正文高频词 Top-K；语言按中文字符占比判定（`zh` / `en` / `unknown`）。
 - 子命令等价写法：`omni-md-toolkit table_extract …` 与 `omni-md-toolkit meta_extract …`。
 
+## 链接与资源检查（link_audit）
+
+检查单个或目录中所有 Markdown 的行内链接、图片与引用式链接定义，覆盖本地文件存在性、同文件/跨文件锚点、引用 id 与外部 URL 语法（纯标准库，不联网）：
+
+```bash
+# 单文件体检（默认人类可读清单 + error / warning 汇总）
+python scripts/link_audit.py "a.md"
+
+# 目录级审计：默认非递归，--recursive 递归；结果交 CI 时用 --check（存在 error 退 1）
+python scripts/link_audit.py "docs/" --recursive --check
+
+# 机器可读 JSON，跳过外部链接，排除指定 glob
+python scripts/link_audit.py "docs/" --json --skip-external --ignore "_build/*"
+
+# 安全修复：反斜杠归一、%20 等百分号编码解码、按磁盘真实文件名修正大小写
+python scripts/link_audit.py "docs/" --recursive --fix
+```
+
+- 解析时跳过围栏代码块与行内代码，避免把示例里的假链接误报；括号配平，`<...>` 包裹的含空格目标也能识别。
+- 锚点按 GitHub 风格 slug 比对（小写、去标点、空白转 `-`，重复标题追加 `-1`/`-2`，支持中文标题与标题内含行内代码/链接）。
+- 检查项：`broken_file` / `broken_anchor` / `undefined_ref` / `bad_url` 为 error，`unsafe_path`（绝对路径、`file://`、反斜杠或 `..` 越界）为 warning；外部 URL 只做语法校验，不发网络请求。
+- `--fix` 只改写可确定的机械问题，写盘前逐项打印，保留 UTF-8 编码与行尾风格且幂等；无法确定的破损链接只报告、不臆造修复。
+- 与 `md_lint` 的 `E-IMG-01` / `W-IMG-04` 区别：后者只查单文件图片存在性与路径形式；`link_audit` 面向目录级文本链接/图片/引用/锚点审计与安全修复。与 `toc` 区别：`toc` 只生成目录（及单文件 `--check` 锚点校验），不查本地文件、引用式链接与外部 URL。
+- 路径默认跳过 `.git` 与 `_` 开头的目录；路径不存在或不是 `.md` 时输出中文错误并以退出码 `1` 结束。
+
 ---
 
 ## 目录结构
@@ -352,8 +377,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 35 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -368,7 +392,8 @@ omni-md-toolkit/
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
 │   ├── search_md.py          # 本地 Markdown 全文检索（纯标准库）
-│   └── llm_review.py         # 语义核对作业单（第二段入口）
+│   ├── llm_review.py         # 语义核对作业单（第二段入口）
+│   └── link_audit.py         # 链接与资源完整性检查及安全修复
 └── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
 
@@ -553,7 +578,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 377 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
