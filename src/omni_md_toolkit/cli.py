@@ -49,6 +49,7 @@ COMMANDS = {
     "table_extract": "Markdown 表格结构化抽取：GFM → JSON / CSV",
     "meta_extract": "文档元数据启发式抽取：标题、作者、日期、关键词、语言",
     "normalize": "中文 Markdown 规范化：全角/弯引号/标点/零宽/空白（默认只预览，--apply 写盘）",
+    "cmd_ref": "CLI 命令参考文档导出：Markdown / roff man / JSON，支持 --check 漂移校验",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
