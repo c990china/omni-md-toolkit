@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -308,6 +308,23 @@ python scripts/meta_extract.py "a.md" --apply         # 把 frontmatter 写回�
 - 元数据启发式口径：标题取首个 H1（跳过代码围栏），否则用文件名主干；作者/日期支持已有 frontmatter 与正文常见模式（日期统一为 `YYYY-MM-DD`，文件名日期也会识别）；关键词取标题分词 + 正文高频词 Top-K；语言按中文字符占比判定（`zh` / `en` / `unknown`）。
 - 子命令等价写法：`omni-md-toolkit table_extract …` 与 `omni-md-toolkit meta_extract …`。
 
+## 站点地图与导航（site_map）
+
+扫描整个 Markdown 文档目录，生成标准站点地图 `sitemap.xml` 与结构化导航 `nav.json`，供静态文档站与 RAG 语料索引使用（纯标准库，XML 由 `xml.etree.ElementTree` 生成，不新增依赖）：
+
+```bash
+python scripts/site_map.py "docs"                                  # 输出到 docs/_site_map
+python scripts/site_map.py "docs" --out ./site --base-url https://example.com/docs/
+python scripts/site_map.py "docs" --out - --json                   # 只向 stdout 输出单行 JSON
+python scripts/site_map.py "docs" --no-recursive --depth 2 --exclude "drafts/*"
+```
+
+- 与 `toc`（`scripts/toc_md.py`）只生成**单文件**目录、`split --index` 只生成**单文件**拆分索引不同，`site_map` 做的是**目录级站点地图 + 导航 JSON 导出**，不修改任何输入 `.md` 文件。
+- 默认递归扫描 `*.md` / `*.markdown`，跳过 `_` 开头目录与 `.git`；`--no-recursive` 只扫当前层，`--exclude GLOB` 可重复排除，`--depth 1-6`（默认 3）限制进入 `headings` 的标题层级。
+- `sitemap.xml`：标准 XML 声明 + `urlset`，每篇文档一条 `<url>`，含 `<loc>` 与 `lastmod`（文件 `mtime` 的 `YYYY-MM-DD`，不写 `changefreq`）；`--base-url` 末尾斜杠有无均归一，`<loc>` 按 `/` 分隔并做 URL 编码，未提供时使用相对路径并在 XML 注释中说明。
+- `nav.json`：`{"base_url", "generated", "count", "docs": [{"path", "url", "title", "lastmod", "headings": [{"level", "text", "slug"}]}]}`；标题取首个 H1（跳过围栏代码块，缺省回退文件名去扩展名），slug 为 GitHub 风格（小写、去标点、空格转 `-`，重复标题追加 `-1` / `-2`）。
+- 目录不存在 / 不是目录 / 无 Markdown 文件时输出中文错误并以退出码 `1` 结束，不生成半成品文件；`--json` / `--out -` 的 stdout 为单行可解析 JSON。已注册为子命令：`omni-md-toolkit site_map docs`。
+
 ---
 
 ## 目录结构
@@ -336,8 +353,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 35 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -537,7 +553,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 333 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 344 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块、站点地图与各工具单测
 ruff check src scripts tests
 ```
 
