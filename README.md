@@ -507,6 +507,29 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ---
 
+## 中文分块与规范化
+
+面向中文 RAG 的两个纯标准库工具（`jieba` 为可选增强，不硬依赖）：
+
+```bash
+# 中文感知分块：断点优先落在句末标点（。！？；…）/段落/列表项边界，
+# 不在连续中文串中间硬切；英文仍按词与空格。输出 JSONL，char_start/char_end 完整覆盖原文。
+python scripts/chunk.py "a.md" -o chunks.jsonl --strategy chars --max-chars 800
+python scripts/chunk.py "a.md" --tokenizer jieba   # 已安装 jieba 时按词边界断块
+omni-md-toolkit chunk "a.md" -o chunks.jsonl
+
+# 中文 Markdown 规范化：全角数字/字母与部分标点转半角、弯引号转直引号、
+# 中文标点统一（，。；：！？）、去零宽字符与 BOM、清理行尾空白并折叠多空行。
+python scripts/normalize_md.py "a.md"              # 默认只预览 diff 摘要与行数变化
+python scripts/normalize_md.py "a.md" --apply      # 写回原文件
+python scripts/normalize_md.py "a.md" -o out.md --keep-quotes --collapse-blank
+omni-md-toolkit normalize "a.md" --apply
+```
+
+`--collapse-blank` 默认开启（可用 `--no-collapse-blank` 保留多空行）；`normalize` 不指定 `--apply` / `-o` 时只预览，不改动原文件。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -514,7 +537,7 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 285 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 303 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

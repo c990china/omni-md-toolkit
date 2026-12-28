@@ -15,7 +15,7 @@ ALL_SCRIPTS = [
     "ad_clean", "bm25", "convert", "dedupe", "doc_to_docx", "docx_merge_table", "docx_pptx_to_md",
     "eml_to_md", "extract_text_pdf", "fix_tables", "ipynb_to_md", "kindle_to_md",
     "ingest", "llm_review", "md_lint", "md_reorganizer", "media_extract", "ocr_llm",
-    "pipeline", "structured_to_md", "subtitle_to_md", "chunk", "search_md", "corpus_stats", "meta_extract", "table_extract",
+    "pipeline", "structured_to_md", "subtitle_to_md", "chunk", "normalize", "search_md", "corpus_stats", "meta_extract", "table_extract",
     "merge_md", "split_md", "toc_md",
     "md2html", "md2docx",
     "doctor", "completion",

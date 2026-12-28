@@ -38,7 +38,7 @@ COMMANDS = {
     "subtitle_to_md": "SRT / WebVTT 字幕 → Markdown（带时间戳清单或 --merge-gap 合并段落）",
     "ipynb_to_md": "Jupyter Notebook → Markdown（markdown + 代码块，可选输出/图片落盘）",
     "structured_to_md": "JSON / XML / YAML → Markdown（对象转标题树，数组对象转表格）",
-    "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token 策略，结构安全边界）",
+    "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token，中文感知断块）",
     "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
     "corpus_stats": "语料统计：md 语料目录总览（规模、结构、质量、语言占比、分块预览）",
     "toc": "生成 Markdown 目录（GitHub 风格锚点，支持深度与有序列表）",
@@ -48,6 +48,7 @@ COMMANDS = {
     "bm25": "内置 BM25 检索：Markdown 语料关键词相关性打分排序（中文 bigram / 英文词）",
     "table_extract": "Markdown 表格结构化抽取：GFM → JSON / CSV",
     "meta_extract": "文档元数据启发式抽取：标题、作者、日期、关键词、语言",
+    "normalize": "中文 Markdown 规范化：全角/弯引号/标点/零宽/空白（默认只预览，--apply 写盘）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
