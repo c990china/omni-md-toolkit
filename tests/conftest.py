@@ -18,7 +18,7 @@ ALL_SCRIPTS = [
     "pipeline", "structured_to_md", "subtitle_to_md", "chunk", "normalize", "search_md", "corpus_stats", "meta_extract", "table_extract",
     "merge_md", "split_md", "toc_md",
     "md2html", "md2docx",
-    "doctor", "completion",
+    "doctor", "completion", "cmd_ref",
 ]
 
 
