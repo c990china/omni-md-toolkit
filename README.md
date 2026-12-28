@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -352,8 +352,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -500,6 +499,26 @@ omni-md-toolkit ingest --dir "语料目录" --json
 
 ---
 
+## 离线打包与哈希校验（bundle_export）
+
+把 Markdown 目录及其正文引用的图片/本地资源离线打成一个 ZIP，并在 ZIP 末尾写入逐文件 SHA-256 清单 `checksums.json`；纯标准库实现，不联网、不改输入文件，重复打包（固定时间戳/权限位与压缩级别）产出字节一致的 ZIP。与既有功能的边界：`batch` 侧重批量转换与断点续跑、`ingest` 只产出 sha256 变更清单、`dir_tree` 只做目录树与文件清单；本命令只做**只读收集 + ZIP 归档 + SHA-256 校验**。
+
+```bash
+# 打包：默认输出 <DIR>/_bundle_export/<目录名>.zip（自动排除 _ 开头目录、.git 与输出目录）
+omni-md-toolkit bundle_export "语料目录"
+omni-md-toolkit bundle_export "语料目录" -o out.zip --all-assets --checksums sums.json --json
+omni-md-toolkit bundle_export "语料目录" --no-assets --ext .md --ignore "drafts/*" --level 9
+
+# 校验：逐条比对 ZIP 条目与清单的 SHA-256 / 字节数，并检查缺失、多余与不安全 arcname
+omni-md-toolkit bundle_export --verify out.zip --json
+omni-md-toolkit bundle_export --verify out.zip --checksums sums.json
+```
+
+- **收集口径**：递归扫描 `*.md` / `*.markdown`（大小写不敏感），跳过 `.git`、`_` 开头目录、`--ignore` glob 与输出目录；解析正文链接/图片（跳过围栏代码块与行内代码，支持括号配平、`<...>` 空格目标、`%20`、反斜杠归一与去查询/片段），命中本地资源按相对 POSIX 路径入包；外部 URL、越界 `..` 引用与不存在的图片只告警不中断；`--no-assets` 只收文档，`--all-assets` 收齐目录下所有匹配 `--asset-ext` 的文件；不跟随符号链接。
+- **`checksums.json` 校验口径**：`{"algorithm": "sha256", "files": N, "entries": [{"path", "sha256", "bytes", "kind": "doc"|"asset"}]}`，仅包含被打包文件（不含 `checksums.json` 自身）；`--verify` 对 ZIP 内每个文件重算 SHA-256 与字节数，条目集合必须与清单完全一致，绝对路径、盘符或含 `..` 的 arcname 记入 `unsafe`；一致退出码 0，任何不一致退出码 1。验收口径为解包后逐文件重算 sha256 与清单 `entries` 一一相等。
+
+---
+
 ## BM25 检索（bm25）
 
 内置无第三方依赖的 BM25 关键词检索（纯标准库），对 Markdown 语料做相关性打分排序，可配合上面的 chunk 做 RAG 召回。英文按 `\w+` 小写切词，中文默认按字符 bigram 切分（无需 jieba），也可用 `--tokenizer word` 切换为整词切分。
@@ -553,7 +572,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 375 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
