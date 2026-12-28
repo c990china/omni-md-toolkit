@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -352,8 +352,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -523,6 +522,38 @@ omni-md-toolkit bm25 --dir ./docs --query "BM25" --top 10
 
 ---
 
+## 离线 SQLite FTS5 索引（fts_index）
+
+把 Markdown 语料导出为单个离线 SQLite 数据库并建立 FTS5 全文索引（纯标准库 `sqlite3`，不联网、不新增依赖），支持按 `sha256` 增量更新、关键词检索与索引统计。与现有功能的边界：
+
+- `search_md` 是逐次扫描文件做子串 / 正则匹配，不建索引；
+- `bm25` 是内存 BM25 + JSON 索引文件，无 SQL 查询入口；
+- `ingest` 只维护 sha256 变更清单，不建全文索引；
+- `fts_index` 则是**单文件 SQLite + FTS5 虚表**，可直接用 SQL 查询，`query` / `stats` 只以只读模式打开数据库。
+
+```bash
+# 构建索引（默认递归扫描 .md / .markdown，默认库为 <DIR>/.fts_index.sqlite3）
+python scripts/fts_index.py build "语料目录" --recursive
+python scripts/fts_index.py build "语料目录" --db idx.sqlite3 --ignore "drafts/*" --json
+
+# 关键词检索（--match any 为 OR，默认；all 为 AND；--top 默认 10；--snippet 默认 120 字符）
+python scripts/fts_index.py query "全文检索 keyword" --db idx.sqlite3 --top 5
+python scripts/fts_index.py query "中文 hello" --db idx.sqlite3 --match all --json
+
+# 索引统计（文档数、总字符、索引字节数、数据库路径、最近构建时间）
+python scripts/fts_index.py stats --db idx.sqlite3 --json
+
+# 等价子命令写法
+omni-md-toolkit fts_index build "语料目录" --recursive
+```
+
+- **增量更新**：`build` 按 `documents.sha256` 判断新增 / 变更 / 未变 / 删除，仅重建变更行；`--json` 输出 `{"scanned", "added", "updated", "unchanged", "removed", "db"}`（单行到 stdout，人类日志与警告走 stderr）。
+- **中文分词口径**：英文 / 数字按 `\w+` 小写切词，连续中文串按字符 bigram 切分（空格连接写入 `tokens` 列），查询串用同一套切词逻辑并逐词加引号转义后以 `OR` / `AND` 拼接，含 `AND` / `OR` / `NOT` / `*` / `"` / `:` / `-` 的查询均按字面词安全处理，不会触发 FTS5 语法错误。
+- **只读与降级**：`query` / `stats` 以只读 URI 打开数据库，不建库、不写盘；数据库不存在、损坏、缺表或 `--db` 指向目录时中文报错并返回非零退出码。BOM 会被剥离后正常入库，非法 UTF-8 文件跳过并给出 stderr 警告。
+- **FTS5 不可用**：若当前 Python 的 SQLite 未编译 FTS5（`no such module: fts5`），`build` 会给出「当前 SQLite 不支持 FTS5」的中文提示并以退出码 1 结束。
+
+---
+
 ## 中文分块与规范化
 
 面向中文 RAG 的两个纯标准库工具（`jieba` 为可选增强，不硬依赖）：
@@ -553,7 +584,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 396 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
