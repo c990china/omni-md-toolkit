@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -323,6 +323,24 @@ python scripts/meta_extract.py "a.md" --apply         # 把 frontmatter 写回�
 - 表格抽取忽略围栏代码块里的伪表格，正确处理单元格内转义管道 `\|` 与对齐行 `:---:`；`--index` 为 1 起始。
 - 元数据启发式口径：标题取首个 H1（跳过代码围栏），否则用文件名主干；作者/日期支持已有 frontmatter 与正文常见模式（日期统一为 `YYYY-MM-DD`，文件名日期也会识别）；关键词取标题分词 + 正文高频词 Top-K；语言按中文字符占比判定（`zh` / `en` / `unknown`）。
 - 子命令等价写法：`omni-md-toolkit table_extract …` 与 `omni-md-toolkit meta_extract …`。
+## 反链图与 Graphviz 导出（wiki_graph）
+
+扫描一个 Markdown 知识库目录，解析文档间所有链接，产出反链 JSON（`backlinks.json`）与 Graphviz 有向图（`graph.dot`）；纯标准库、不联网、不改动任何输入 `.md`：
+
+```bash
+python scripts/wiki_graph.py "知识库目录"                      # 写入 <DIR>/_wiki_graph/backlinks.json 与 graph.dot
+python scripts/wiki_graph.py "知识库目录" --out out --format both
+python scripts/wiki_graph.py "知识库目录" --format dot --dot graph.dot
+python scripts/wiki_graph.py "知识库目录" --out - --json       # 只向 stdout 输出单行 JSON
+python scripts/wiki_graph.py "知识库目录" --check-anchors --include-external
+```
+
+- 与既有工具的边界：`md_lint` 是固定规则质量门禁，`toc` / `split --index` 只处理单文件标题结构；`link_audit` 做链接/锚点完整性与有限修复并输出错误清单，`site_map` 产出站点地图与导航标题树，`fts_index` 做全文检索索引。本工具只做**目录级引用图与反链导出**，不建索引、不校验整站可达性。
+- 链接解析口径（跳过围栏代码块 ``` / ~~~ 与行内代码反引号片段，除非 `--include-code`）：行内链接与图片（支持括号配平与 `<...>` 含空格目标）、引用式链接与 `[id]: target` 定义行、wiki 链接 `[[Page|Alias]]` / `[[Page#Anchor]]`（`--no-wikilinks` 关闭）、原始 HTML `<a href>` / `<img src>`（`--no-html-links` 关闭）、自动链接 `<https://...>`（仅 `--include-external` 进入 `edges`）。
+- 目标解析：`urlsplit` 分离路径 / 查询 / 片段，`%20` 解码与反斜杠归一；相对当前文档解析 `./` / `../`，无扩展名优先匹配 `.md` / `.markdown`，目录匹配 `README.md` / `index.md`；精确匹配优先，大小写不敏感回退记 `resolved_casefold: true`；越出根目录记 `broken`。`--check-anchors` 用 GitHub 风格 slug（含重复标题 `-1` / `-2`）校验锚点，缺失记 `anchor_missing`。
+- 输出自洽：`backlinks[b]` 恰为 `edges` 中 `resolved == b` 且 `status == "ok"` 的条目，`summary` 给出 docs / links / resolved / broken / external / orphans / backlink_edges；`--json` 时 stdout 单行 JSON、人类日志走 stderr。
+- DOT：`digraph wiki_graph { ... }`，节点为相对路径并转义 `"` 与 `\`，边为 `"source" -> "target"`，损坏边加 `[style=dashed, color=red]`；重复运行除 `generated` 外字节一致。
+- 也注册为子命令：`omni-md-toolkit wiki_graph "知识库目录"`。
 
 ---
 
@@ -352,8 +370,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -553,7 +570,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 377 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
