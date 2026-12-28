@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -310,6 +310,23 @@ python scripts/meta_extract.py "a.md" --apply         # 把 frontmatter 写回�
 
 ---
 
+## 文件名规范化（name_norm）
+
+批量规范化目录里的 Markdown 及配套资源文件名（纯标准库），默认只输出计划、不落盘：
+
+```bash
+python scripts/name_norm.py ./docs                          # dry-run：列出 rename/keep/collision/exists
+python scripts/name_norm.py ./docs --recursive --ext .md,.png
+python scripts/name_norm.py ./docs --apply --map map.json   # 才真正重命名，并导出 old→new 映射
+```
+
+- 规范化规则作用于文件名主干、扩展名原样保留：全角转半角、剔除 Windows 非法字符 `<>:"/\|?*` 与控制字符、连续空白与 `-`/`_` 折叠为 `--space` 指定的连接符（默认 `-`，可选 `_` 或空格）、去首尾空白与连接符；`--ascii-lower` 仅小写 ASCII 字母；`--max-stem`（默认 80，下限 1）截断超长主干且不留末尾连接符；规范化后为空回退 `unnamed` 并警告；已规范化的文件名保持不变（幂等）。
+- 碰撞保护：同一目录下两个源文件规范化为同一目标名时标记 `collision`，**存在任何碰撞时即使 `--apply` 也不执行任何重命名**；目标名已存在且不是本次重命名源时标记 `exists` 并跳过；仅大小写差异的改名走临时名两步法；不跨目录移动，`.git` 与 `_` 开头目录默认跳过，`--ignore GLOB` 排除；符号链接与目录不重命名。
+- 输出：默认人类可读计划表与汇总；`--json` 输出 `scanned` / `plan`（`old`、`new`、`status`、`rel_dir`）/ `summary`（`rename`、`keep`、`collision`、`exists`）。`--map FILE` 写出 `{"old_rel_path": "new_rel_path"}` 映射 JSON，供后续链接修复流程使用——**本线只产出映射，不改文件内容、也不改文档内部链接**。
+- 等价子命令：`omni-md-toolkit name_norm ./docs --json`。
+
+---
+
 ## 目录结构
 
 ```
@@ -336,8 +353,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 35 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -537,7 +553,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 303 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 325 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
