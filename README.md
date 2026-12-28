@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -326,6 +326,29 @@ python scripts/meta_extract.py "a.md" --apply         # 把 frontmatter 写回�
 
 ---
 
+## RSS / Atom 订阅源生成（feed_gen）
+
+扫描 Markdown 目录，以文档 frontmatter 元数据（标题、日期、作者、摘要、标签、链接）为主生成合法的 RSS 2.0 / Atom 1.0 订阅源 XML（纯标准库，不联网、无新增依赖）：
+
+```bash
+# 默认递归扫描，在 <DIR>/_feed_gen 下写出 rss.xml 与 atom.xml
+python scripts/feed_gen.py "docs" --base-url https://example.com --title "我的博客"
+
+# 单一格式输出到 stdout（可配 --json 输出单行摘要）
+python scripts/feed_gen.py "docs" --format rss --out - --json
+python scripts/feed_gen.py "docs" --format atom -o atom.xml --include-content
+
+# 只读校验产物是否与当前内容一致（一致退出 0，漂移退出 1）
+python scripts/feed_gen.py "docs" --format rss --check docs/_feed_gen/rss.xml
+```
+
+- **元数据取自 frontmatter**：文档开头 `---` 块内的 `title` / `date` / `pubDate` / `updated` / `author` / `authors` / `description` / `summary` / `tags` / `categories` / `guid` / `link`；缺失时按「首个 H1 → 文件名主干」「文件 mtime」「正文首段（截断 200 字符）」「`--author` → 未知作者」回退。日期输出 RSS RFC 822、Atom RFC 3339（UTC）；非法 frontmatter 降级为无 frontmatter 并在 stderr 警告。
+- **与其它工具的区别**：`site_map`（若已启用）产出站点地图 `sitemap.xml` 与导航 `nav.json`，`frontmatter`（若已启用）读写 YAML frontmatter 子集，`meta_extract` 只抽单文件元数据；`feed_gen` 只做 RSS/Atom 订阅源，不做 sitemap 协议、导航树或改写输入 `.md`。
+- XML 用 `xml.etree.ElementTree` 构建并做转义与非法控制字符剥离；`--include-content` 为 RSS 条目附加 `content:encoded`，Atom 条目始终含 `content type="html"`，正文只渲染标题/段落/列表/围栏代码与行内强调、代码、链接的最小安全子集。
+- 支持 `--format rss|atom|both`、`--out` / `-o`（文件或目录，`-` 为 stdout）、`--base-url`、`--sort date|path`、`--limit N`、`--ext`、`--recursive` / `--no-recursive`、`--ignore GLOB`、`--check FILE`、`--json`。
+
+---
+
 ## 目录结构
 
 ```
@@ -352,8 +375,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -368,7 +390,8 @@ omni-md-toolkit/
 │   ├── media_extract.py      # 跨格式图片抽离落盘
 │   ├── fix_tables.py         # MD 表格事后修复
 │   ├── search_md.py          # 本地 Markdown 全文检索（纯标准库）
-│   └── llm_review.py         # 语义核对作业单（第二段入口）
+│   ├── llm_review.py         # 语义核对作业单（第二段入口）
+│   └── feed_gen.py           # RSS 2.0 / Atom 1.0 订阅源生成（纯标准库）
 └── tests/                   # pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 ```
 
@@ -553,7 +576,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 379 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
