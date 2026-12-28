@@ -98,7 +98,7 @@ def test_passes_help_through_to_script():
 def test_passes_arguments_through_to_script():
     r = run_cli("md_lint", "--list-rules")
     assert r.returncode == 0
-    assert len(RULE_LINE.findall(r.out)) == 34          # README：34 条规则 = 7 E + 23 W + 4 I
+    assert len(RULE_LINE.findall(r.out)) == 41          # README：41 条规则 = 9 E + 26 W + 6 I
 
 
 def test_exit_code_passes_through(tmp_path):

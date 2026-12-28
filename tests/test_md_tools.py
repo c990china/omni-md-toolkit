@@ -337,8 +337,8 @@ def test_lint_loss_check_ignores_the_generated_book_title_for_untitled_ebooks(tm
 def test_rule_table_matches_readme():
     ml = load_script("md_lint")
     levels = [lvl for lvl, _ in ml.RULES.values()]
-    assert len(ml.RULES) == 34
-    assert (levels.count("E"), levels.count("W"), levels.count("I")) == (7, 23, 4)
+    assert len(ml.RULES) == 41
+    assert (levels.count("E"), levels.count("W"), levels.count("I")) == (9, 26, 6)
 
 
 # ---------------------------------------------------------------- PyMuPDF 读取/渲染路径
