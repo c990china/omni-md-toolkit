@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -277,6 +277,26 @@ python scripts/corpus_stats.py --dir ./docs --chunk-preview --chunk-max-chars 12
 `--chunk-preview` 在发现分块内核（如 `scripts/chunking.py`）时对抽样文件试分块，报告平均块字符 / 估算 token 与 oversize 块数；内核不存在时优雅降级并说明原因。
 
 安装包后同样可用 `omni-md-toolkit corpus_stats --dir ./docs`。
+
+## 目录树与文件清单（dir_tree）
+
+扫描任意目录，输出可视化目录树（`├──` / `└──` / `│`）与逐文件清单（大小、修改时间、扩展名、可选 sha256），带忽略规则、深度限制与体量汇总，纯标准库、只读扫描：
+
+```bash
+python scripts/dir_tree.py ./docs                                   # 目录树 + 汇总块
+python scripts/dir_tree.py ./docs --depth 2 --show-size --show-mtime
+python scripts/dir_tree.py ./docs --ext .md,.markdown --sort size --top 10
+python scripts/dir_tree.py ./docs --ignore "*.tmp" --ignore-file .gitignore --hidden
+python scripts/dir_tree.py ./docs --format json -o tree.json --csv files.csv
+omni-md-toolkit dir_tree ./docs --format csv --sha256
+```
+
+- 与 `corpus_stats` 的区别：`corpus_stats` 统计 Markdown **正文内容**（标题、代码围栏、语言占比、分块预览），`dir_tree` 只看**文件系统层面**的目录结构与文件体量，不解析任何正文、不读取文件内容（开了 `--sha256` 才读文件算哈希）。
+- 与 `ingest` / `site_map` 的区别：`ingest` 产出 sha256 变更清单、`site_map`（若已启用）生成 `sitemap.xml` 与导航 JSON；`dir_tree` 不联网、不生成 XML / 导航 JSON，只导出目录树与文件清单。
+- 忽略规则：默认跳过 `.git` / `__pycache__` / `.pytest_cache` / `.ruff_cache` / `*.egg-info` 与 `.` 开头的隐藏项（`--hidden` 打开）；`--ignore GLOB` 可重复（支持 `*.tmp`、`docs/_draft/*`、`_*/` 目录模式），`--ignore-file FILE` 支持 `#` 注释与 `!` 取反（按相对 POSIX 路径匹配，目录忽略后整棵子树跳过）。
+- 导出：`--format tree|json|csv`（默认 tree）；`--format json` 输出 `root` / `summary`（目录数、文件数、总字节、按扩展名统计、最大文件 Top-N）/ `entries`；`--format csv` 或 `--csv FILE` 导出逐文件 CSV（列 `path,ext,bytes,mtime,sha256`）；`-o FILE` 把主输出写入 UTF-8 文件（自动建父目录），`--csv FILE` 可与树输出同时使用。
+- 符号链接默认不跟随、不递归，`--follow-symlinks` 打开并用 `Path.resolve()` 集合做环检测；缺失目录 / 文件当目录 / 无读权限 / `--ignore-file` 非法时中文报错、退出码 `1`，不产生半成品输出文件。
+
 ## md 整理工具（toc / split / merge）
 
 给整理好的 Markdown 提供轻量结构化工具，纯标准库实现，每个脚本既可独立运行也可作为子命令调用：
@@ -352,8 +372,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -553,7 +572,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 379 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 

@@ -19,6 +19,7 @@ ALL_SCRIPTS = [
     "merge_md", "split_md", "toc_md",
     "md2html", "md2docx",
     "doctor", "completion",
+    "dir_tree",
 ]
 
 
