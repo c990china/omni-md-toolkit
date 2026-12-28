@@ -20,7 +20,17 @@ if _REPO_SRC.is_dir() and str(_REPO_SRC) not in sys.path:
 SAMPLE_MD = "# Demo\n\n## Section\n\nHello from omni-md-toolkit.\n"
 
 
+def _configure_streams() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main() -> int:
+    _configure_streams()
     try:
         from omni_md_toolkit.integrations.haystack import OmniMdConverter
     except ImportError as exc:

@@ -6,6 +6,7 @@ injected through ``sys.modules`` to verify field mapping and error messages.
 from __future__ import annotations
 
 import importlib.util
+import os
 import subprocess
 import sys
 import types
@@ -429,12 +430,15 @@ def test_integration_example_runs_with_fake_framework(filename, label, installer
 
 @pytest.mark.parametrize("filename,label,installer", EXAMPLES)
 def test_integration_example_missing_framework_exits_zero_with_hint(filename, label, installer):
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "cp1252"
     proc = subprocess.run(
         [sys.executable, str(EXAMPLES_DIR / filename)],
         capture_output=True,
         text=True,
         encoding="utf-8",
         errors="replace",
+        env=env,
         check=False,
     )
     assert proc.returncode == 0, proc.stderr or proc.stdout
