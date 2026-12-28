@@ -36,3 +36,5 @@
 - 接入真实框架时，请自行安装对应依赖并把 `rag_mock_common.py` 的 mock 检索与 dataclass 替换为真实框架 API；
   本仓库不把未声明的框架或付费依赖加入安装清单。
 - `--demo` 使用内存中生成的合成 `.md` / `.txt` / `.csv` 样例，可完全离线运行。
+
+真实 RAG 框架适配器示例（LangChain / LlamaIndex / Haystack，可选依赖）见 [integrations/README.md](integrations/README.md)。

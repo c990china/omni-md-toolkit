@@ -121,9 +121,33 @@ python examples/rag_ingest.py ./docs -o ./rag_out --recursive --chunks  # conver
 See [examples/README.md](examples/README.md) for the full examples index (including LangChain / LlamaIndex / Haystack examples).
 Those three framework examples are **mock / not connected to the real framework** data-shape demos and are not validated against the real frameworks.
 
+## RAG framework integrations (optional dependencies)
+
+`omni_md_toolkit.integrations` provides three **real** adapters built on the `chunking` kernel. All third-party imports are lazy: `omni_md_toolkit` itself gains no new dependency and importing an adapter never imports the framework. Calling an adapter without its framework installed raises a clear `ImportError` with an install hint.
+
+```bash
+pip install "omni-md-toolkit[rag]"   # langchain-core + llama-index-core + haystack-ai
+```
+
+| Adapter | Entry point | Output | Key methods |
+|---|---|---|---|
+| LangChain | `integrations.langchain.OmniMdLoader(path_or_dir, chunk=...)` | `langchain_core.documents.Document(page_content, metadata)` | `load()` / `lazy_load()` |
+| LlamaIndex | `integrations.llama_index.OmniMdReader(path_or_dir, chunk=...)` | `llama_index.core.schema.Document(text, metadata)` | `load_data()` / `lazy_load_data()` |
+| Haystack | `integrations.haystack.OmniMdConverter(path_or_dir, chunk=...)` | `{"content", "meta"}` (feed directly to `haystack.Document`) | `convert()` / `run()` / `to_documents()` |
+
+`metadata` always includes `source`, `heading_path`, `chunk_index`, `char_start`, `char_end`, and `token_count`. `path_or_dir` accepts a single file or a directory (recursively scanned for `.md` / `.markdown`), and `chunk` accepts `None`, an `int` (`max_chars`), a strategy name, or a dict of `chunk_markdown` options. The three entry points can also be imported lazily from `omni_md_toolkit.integrations`.
+
+Minimal examples live in [examples/integrations/README.md](examples/integrations/README.md) (they print an install hint and exit with code 0 when the framework is missing):
+
+```bash
+python examples/integrations/langchain_example.py
+python examples/integrations/llama_index_example.py
+python examples/integrations/haystack_example.py
+```
+
 ## Contributing
 
-Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (333 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (355 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

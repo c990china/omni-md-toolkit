@@ -445,6 +445,32 @@ chunks = chunk_markdown(text, strategy="heading", max_chars=2000, overlap_chars=
 
 ---
 
+## RAG 框架集成（可选依赖）
+
+`omni_md_toolkit.integrations` 提供三个**真实**适配器，复用 `chunking` 内核，全部延迟 import：未安装对应框架时 `omni_md_toolkit` 本身零新增依赖，导入适配器也不会触发三方库导入；调用适配器时才在缺库情况下抛出带安装提示的 `ImportError`。
+
+```bash
+pip install "omni-md-toolkit[rag]"   # langchain-core + llama-index-core + haystack-ai
+```
+
+| 适配器 | 入口 | 产出 | 关键方法 |
+|---|---|---|---|
+| LangChain | `integrations.langchain.OmniMdLoader(path_or_dir, chunk=...)` | `langchain_core.documents.Document(page_content, metadata)` | `load()` / `lazy_load()` |
+| LlamaIndex | `integrations.llama_index.OmniMdReader(path_or_dir, chunk=...)` | `llama_index.core.schema.Document(text, metadata)` | `load_data()` / `lazy_load_data()` |
+| Haystack | `integrations.haystack.OmniMdConverter(path_or_dir, chunk=...)` | `{"content", "meta"}`（可直接喂 `haystack.Document`） | `convert()` / `run()` / `to_documents()` |
+
+`metadata` 统一包含 `source`、`heading_path`、`chunk_index`、`char_start`、`char_end`、`token_count`；`path_or_dir` 支持单文件或目录递归扫描（`.md` / `.markdown`），`chunk` 可传 `None`、`int`（`max_chars`）、策略名字符串或传给 `chunk_markdown` 的参数字典。三个入口也可从 `omni_md_toolkit.integrations` 延迟导入。
+
+最小示例见 [examples/integrations/README.md](examples/integrations/README.md)（缺库时打印安装提示并以退出码 0 退出）：
+
+```bash
+python examples/integrations/langchain_example.py
+python examples/integrations/llama_index_example.py
+python examples/integrations/haystack_example.py
+```
+
+---
+
 ## 语料去重（dedupe）
 
 RAG 语料里常混入同一文档的多个副本（不同目录 / 命名 / 改了几段的旧版）。`dedupe` 纯标准库实现 SimHash 与 MinHash，按相似度聚类找出近重复 Markdown，默认**只读干跑、不删除任何文件**：
@@ -537,7 +563,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 333 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 355 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与适配器、各工具单测
 ruff check src scripts tests
 ```
 
