@@ -156,6 +156,22 @@ base64 data URI，导出单个 HTML 即可分发；输入不存在、空文件�
 
 `标题黑名单.txt` 是**用户可维护的例外清单**：整理器靠启发式猜标题，总有几句正文短句被误升成标题——把它们登记进去，下次重跑就不再误判（比每次手工改产物更彻底）。
 
+### PDF 抽取（extract_text_pdf.py）
+
+文本型 PDF 直取文字层，默认输出到 stdout，`-o` 落盘：
+
+```bash
+python scripts/extract_text_pdf.py "报告.pdf" -o "报告.md"
+python scripts/extract_text_pdf.py "报告.pdf" --pages 1-3,7 --json
+```
+
+- `--tables` / `--no-tables`：用 PyMuPDF `find_tables()` 输出 GFM 表格（默认开启）；接口不可用时回退为按列对齐的纯文本表。
+- `--layout` / `--single-column`：默认自动按 x 坐标聚类检测双栏，按「左栏→右栏」输出；`--single-column` 强制单栏顺序。
+- `--pages 1-3,7`：页码范围，支持单页、开放区间 `2-` / `-3`，越界给干净报错。
+- `--min-chars N`：页面文本字符数低于阈值（默认 20）时标 `<!-- 可能为扫描件 -->`，并在 stderr 汇总提示改用 `ocr_llm.py` 配 OCR。
+- `--json`：输出 `{"pages":[{"page","text","tables","is_scan"}]}`。
+- 加密、零页、空文件、损坏 PDF 均输出干净错误提示并返回非零退出码。
+
 ---
 
 ## 开发体验与分发
@@ -537,7 +553,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 333 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
