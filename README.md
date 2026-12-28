@@ -78,7 +78,7 @@ pip install -r requirements.txt
 
 安装后用 `omni-md-toolkit <子命令>`（或 `python -m omni_md_toolkit`），子命令就是各脚本的名字，
 参数原样透传；不装包时把 `omni-md-toolkit <子命令>` 换成 `python scripts/<子命令>.py` 即可，两者等价。
-`omni-md-toolkit list` 列出全部 18 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
+`omni-md-toolkit list` 列出全部 35 个子命令，`omni-md-toolkit <子命令> --help` 查看其参数。
 
 ---
 
@@ -352,12 +352,12 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
 │   ├── md_lint.py            # 41 条质量门禁
+│   ├── doc_contract.py       # 契约驱动的文档合规检查（--strict 门禁）
 │   ├── docx_merge_table.py   # Word 合并单元格精准还原
 │   ├── docx_pptx_to_md.py    # PPT 逐页 + 演讲者备注抽取
 │   ├── doc_to_docx.py        # 旧版 .doc 经 Word COM 转 docx
@@ -546,6 +546,38 @@ omni-md-toolkit normalize "a.md" --apply
 
 ---
 
+## 文档契约合规检查（doc_contract）
+
+按一份声明式契约 JSON 检查单篇或目录 Markdown 的必需章节、标题层级、frontmatter 与正文约束，输出合规 JSON 报告。纯标准库，只读输入，不修改任何 `.md`：
+
+```bash
+# 人类可读汇总（目录默认非递归，--recursive 递归）
+python scripts/doc_contract.py contract.json docs/
+omni-md-toolkit doc_contract contract.json docs/ --recursive --ext .md,.markdown --ignore "drafts/*"
+
+# CI 门禁：存在 error（或 warning）即退出码 2；JSON 报告写 stdout 单行 + 可另存文件
+omni-md-toolkit doc_contract contract.json docs/ --strict --json --report report.json
+```
+
+契约 JSON 字段：
+
+```json
+{
+  "name": "api-doc", "version": 1,
+  "h1": {"required": true, "single": true},
+  "sections": [{"title": "概述", "level": 2, "required": true, "pattern": "^概述$", "min_chars": 20}],
+  "require_order": false, "max_heading_jump": 1, "max_heading_level": 6,
+  "forbid_empty_sections": true, "required_frontmatter": ["title", "version"], "min_body_chars": 0
+}
+```
+
+- `h1.required` / `h1.single` 控制 `missing_h1` / `duplicate_h1`；`sections` 声明必需章节（`title` 精确匹配或 `pattern` 正则匹配，声明 `level` 时同时要求该层级；`min_chars` 统计标题后到下一个同级或更高级标题之间的非空正文字符）。
+- `require_order` 校验必需章节出现顺序；`max_heading_jump` 限制相邻标题层级增量并拦截越级（如 H1→H3、无 H1 起始的 H3）；`max_heading_level` 限制最高标题层级；`forbid_empty_sections` 报告空章节（warning）；`required_frontmatter` 检查必填键缺失或为空；`min_body_chars` 检查正文总字数（warning）。
+- 违规含 `path` / `code` / `line` / `level` / `expected` / `actual` / `message`；输出 JSON 含 `contract` / `checked` / `compliant` / `violations` / `docs` / `summary`。退出码：`0` 正常输出报告；`1` 契约非法 / 路径缺失 / 编码错误 / 写报告失败；`2` `--strict` 存在任意 `error`，或 `--fail-on-warning` 存在任意违规。
+- 与 `md_lint` / `frontmatter` 的分工：`md_lint` 是固定 41 条规则的通用质量门禁（断链、图片、表格、占位符等）；`doc_contract` 只做**用户自定义契约驱动**的章节结构与元数据合规检查，不查断链 / 表格 / 拼写。frontmatter 部分只内置简单 YAML 子集解析（`key: value`、引号字符串、简单列表），不依赖也不替代独立的 frontmatter 读写 / 语法校验工具。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -553,7 +585,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 395 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
