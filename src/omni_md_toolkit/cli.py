@@ -39,6 +39,7 @@ COMMANDS = {
     "ipynb_to_md": "Jupyter Notebook → Markdown（markdown + 代码块，可选输出/图片落盘）",
     "structured_to_md": "JSON / XML / YAML → Markdown（对象转标题树，数组对象转表格）",
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token，中文感知断块）",
+    "jsonl": "记录导出：Markdown 按标题切段 → JSONL 记录（heading/level/行号，可带 frontmatter meta）",
     "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
     "corpus_stats": "语料统计：md 语料目录总览（规模、结构、质量、语言占比、分块预览）",
     "toc": "生成 Markdown 目录（GitHub 风格锚点，支持深度与有序列表）",
@@ -56,6 +57,7 @@ _SCRIPT_ALIASES = {
     "toc": "toc_md",
     "split": "split_md",
     "merge": "merge_md",
+    "jsonl": "jsonl_export",
 }
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
