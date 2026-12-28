@@ -51,7 +51,7 @@ git clone https://github.com/c990china/omni-md-toolkit.git
 pip install -r requirements.txt
 ```
 
-`omni-md-toolkit <command>` runs one of the 14 scripts with its arguments passed through unchanged; `python -m omni_md_toolkit …` and `python scripts/<command>.py …` are equivalent. `omni-md-toolkit list` shows every command.
+`omni-md-toolkit <command>` runs one of the 35 scripts with its arguments passed through unchanged; `python -m omni_md_toolkit …` and `python scripts/<command>.py …` are equivalent. `omni-md-toolkit list` shows every command.
 
 ## Quick start
 
@@ -123,7 +123,7 @@ Those three framework examples are **mock / not connected to the real framework*
 
 ## Contributing
 
-Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (361 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
+Please [open an issue from a template](https://github.com/c990china/omni-md-toolkit/issues/new/choose) with a minimal reproducible file and the full output (redact private documents first). To work on the code: `pip install -e ".[dev]"`, then `pytest` (377 tests). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
