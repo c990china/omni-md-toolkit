@@ -352,8 +352,7 @@ omni-md-toolkit/
 │   ├── cli.py               # 命令行入口：`omni-md-toolkit <子命令>`（参数透传、退出码透传）
 │   ├── __main__.py          # `python -m omni_md_toolkit`
 │   └── __init__.py
-├── scripts/                 # 18 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
-├── scripts/                 # 15 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
+├── scripts/                 # 39 个独立脚本，既是子命令的实现，也可 `python scripts/xxx.py` 直接运行
 │   ├── convert.py            # 单文件统一入口（路由派发）
 │   ├── pipeline.py           # 目录级批量一键流水线
 │   ├── md_reorganizer.py     # 版式自整理内核
@@ -546,6 +545,30 @@ omni-md-toolkit normalize "a.md" --apply
 
 ---
 
+## 术语表一致性检查（glossary_check）
+
+术语表驱动的规范词一致性检查：检出非规范写法（`variants`）并报告，`--apply` 才安全写回；纯标准库实现，不联网。
+
+```bash
+python scripts/glossary_check.py terms.json "a.md"                 # 干跑，列出不一致
+python scripts/glossary_check.py terms.csv "docs" -r --json        # 递归扫描 + 单行 JSON
+python scripts/glossary_check.py terms.json "docs" -r --check      # CI 门禁：有不一致退出码 2
+python scripts/glossary_check.py terms.json "docs" -r --apply      # 写回修正（默认带备份）
+omni-md-toolkit glossary_check terms.json "a.md" --apply
+```
+
+术语表格式（UTF-8，纯标准库解析，不依赖 PyYAML）：
+- JSON：`{"terms": [{"canonical": "Markdown", "variants": ["markdown", "MARKDOWN"], "aliases": ["MD"]}]}`；`variants` 会被改成 `canonical`，`aliases` 是允许的等价写法（不报不一致）；也支持简写 `{"Markdown": ["markdown", "MARKDOWN"]}`；
+- CSV / TSV：首列 `canonical`，其余列为 `variants`，首行以 `canonical` 开头时可带表头。
+
+匹配默认大小写敏感的字面量匹配（不做正则解释）；ASCII 词边界保护避免误伤 `markdown-it` / `my_markdown_var`，CJK 术语直接字面量匹配，`--ignore-case` 仅对 ASCII variant 生效。重叠的 variant 按最长优先，同长按声明顺序稳定处理；同一 variant 映射到不同 canonical 会报错退出。
+
+代码保护默认开启：跳过围栏代码块（起止 ``` / ~~~ 行，含未闭合围栏）、行内代码反引号片段与文档开头的 YAML frontmatter；`--include-code` / `--include-frontmatter` 可分别放开。`--apply` 先全量预读并计算新内容，再对将变动文件按原字节备份到 `<DIR>/_glossary_check_backup/<YYYYMMDD-HHMMSS>/`（`--backup DIR` 覆盖，`--no-backup` 关闭），最后同目录临时文件 + `os.replace` 原子写回；保留 UTF-8 无 BOM 与原行尾（CRLF / LF 按多数判定）。修正后再跑 `--apply` 为幂等：`occurrences == 0`、不写盘、不新建备份目录。
+
+退出码：0 正常（含干跑与 `--apply` 成功）；1 路径/术语表/编码/写盘错误；2 `--check` 检出不一致。与 `normalize`（中文标点/全半角/零宽字符规范化）不同，`glossary_check` 只做术语表驱动的规范词检查与受限替换；与通用字面量/正则批量重写的 `md_rewrite` 也不同，它不依赖正则规则，内置词边界保护、代码保护与可回滚的幂等写回。
+
+---
+
 ## 参与贡献
 
 报问题请[按模板提 issue](https://github.com/c990china/omni-md-toolkit/issues/new/choose)——**带上能复现的最小文件和完整输出**的问题会优先处理
@@ -553,7 +576,7 @@ omni-md-toolkit normalize "a.md" --apply
 
 ```bash
 pip install -e ".[dev]"      # 可编辑安装 + pytest / ruff
-pytest                       # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
+pytest                       # 389 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、反向导出、新增输入格式、RAG 分块与各工具单测
 ruff check src scripts tests
 ```
 
