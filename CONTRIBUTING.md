@@ -19,7 +19,7 @@ cd omni-md-toolkit
 python -m venv .venv && .venv/Scripts/activate      # macOS / Linux: source .venv/bin/activate
 pip install -e ".[dev]"                              # 依赖较重（markitdown[all]、pandas、PyMuPDF…），首次安装需要几分钟
 
-pytest                                  # 361 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
+pytest                                  # 395 个测试：入口分发、docx/pptx/pdf/epub 端到端、边界用例、RAG 分块与各工具单测
 ruff check src scripts tests            # 静态检查（只查语法错误与未使用/未定义的名字）
 ```
 
@@ -28,8 +28,8 @@ When installing with uv, add `--prerelease allow`: `markitdown[all]` depends on 
 
 ## 几条约定 / Conventions
 
-1. **`scripts/` 里的 14 个脚本保持「独立脚本」形态。** 它们可以 `python scripts/xxx.py` 直接运行，彼此靠「同目录文件路径」加载（`_load("md_lint")`），不要改成普通的 `import`，也不要把脚本挪出 `scripts/`——安装时整个目录随包带上，命令行入口按 `__file__` 定位它们。
-   The 14 scripts in `scripts/` stay standalone: they run directly and locate each other by file path. Do not turn them into regular imports or move them out of `scripts/`.
+1. **`scripts/` 里的 35 个脚本保持「独立脚本」形态。** 它们可以 `python scripts/xxx.py` 直接运行，彼此靠「同目录文件路径」加载（`_load("md_lint")`），不要改成普通的 `import`，也不要把脚本挪出 `scripts/`——安装时整个目录随包带上，命令行入口按 `__file__` 定位它们。
+   The 35 scripts in `scripts/` stay standalone: they run directly and locate each other by file path. Do not turn them into regular imports or move them out of `scripts/`.
 2. **脚本里统一用 `sys.stdout.reconfigure(encoding="utf-8")`，不要替换 `sys.stdout`。** 替换成新的 `TextIOWrapper` 后，一旦脚本被别的程序当库加载、或宿主换回自己的 stdout，被回收的包装器会关闭底层缓冲，后续输出全部报错（2026-12-19 `md_reorganizer.py` 才补上这一处）。
    Use `reconfigure`, never replace `sys.stdout`: a replaced wrapper closes the underlying buffer when it is collected.
 3. **产物必须已自整理，门禁必须独立。** `convert.py` / `pipeline.py` 交付的 `.md` 一律经过 `full_reorganize()`；`md_lint` 只读、独立读盘，不借用组装阶段的中间变量自证。
@@ -56,7 +56,7 @@ When installing with uv, add `--prerelease allow`: `markitdown[all]` depends on 
 
 ```
 src/omni_md_toolkit/cli.py     命令行入口：子命令 → 对应脚本（参数、退出码原样透传）
-scripts/                       14 个独立脚本：转换、整理、门禁、修复
+scripts/                       35 个独立脚本：转换、整理、门禁、修复
 tests/                         pytest：入口分发 + docx/pptx/pdf/epub 端到端 + 各工具单测
 docs/版式自整理规范.md           排版目标态 + 34 条门禁规则表
 SKILL.md                       给 AI 助手用的流程说明
