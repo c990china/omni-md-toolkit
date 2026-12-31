@@ -54,13 +54,39 @@ sequenceDiagram
     C-->>U: 产出 stem.md
 ```
 
+## 两段式交付与子命令分发 / Two-stage delivery and subcommand dispatch
+
+交付统一分为两段：第一段由各转换引擎产出**原始提取**（不直接交付裸稿），第二段经过版式自整理、广告清理与只读门禁，产出**结构化 Markdown**（唯一产物 `stem.md`）。扫描件由当前视觉模型在两段之间补齐逐页 OCR 稿。
+Delivery has two stages: conversion engines produce a **raw extraction** first (never delivered as-is), then layout normalisation, ad cleanup and the read-only gate produce the **structured Markdown** (the single deliverable `stem.md`). For scanned documents the current vision model fills in per-page OCR drafts between the two stages.
+
+```mermaid
+flowchart LR
+    Src["原始文件 / Source file"] --> Raw["① 原始提取 / Raw extraction<br/>convert.py 调度各转换引擎<br/>docx / pptx / pdf / kindle / markitdown / 扫描件作业单"]
+    Raw --> Struct["② 结构化 Markdown / Structured Markdown<br/>md_reorganizer → ad_clean → md_lint"]
+    Struct --> Out["唯一产物 / Deliverable<br/>stem.md"]
+```
+
+三条等价入口最终都落到同一个「脚本 + `cli` 子命令分发」：`cli.py` 的 `COMMANDS` 表把子命令名映射到 `scripts/<子命令>.py`，用 `runpy.run_path` 透传参数与退出码；直接运行 `python scripts/<子命令>.py` 走同一份脚本。
+All three equivalent entry points end at the same script + `cli` subcommand dispatch: `COMMANDS` in `cli.py` maps each subcommand to `scripts/<subcommand>.py` and forwards arguments and exit codes via `runpy.run_path`; running `python scripts/<subcommand>.py` directly executes the same script.
+
+```mermaid
+flowchart LR
+    U["用户 / User"] --> A["omni-md-toolkit <子命令>"]
+    U --> B["python -m omni_md_toolkit <子命令>"]
+    U --> C["python scripts/<子命令>.py"]
+    A --> CLI["cli.py · COMMANDS 子命令表"]
+    B --> CLI
+    CLI -->|"runpy.run_path 参数与退出码透传"| Script["scripts/<子命令>.py"]
+    C --> Script
+```
+
 ## 中文
 
 ### 1. 分层与职责
 
 | 层 | 位置 | 职责 |
 | --- | --- | --- |
-| 打包与命令行入口 | `src/omni_md_toolkit/cli.py`、`__main__.py` | 定义 14 个子命令、定位 `scripts/`、`runpy` 透传参数与退出码、统一 UTF-8 标准输出/错误 |
+| 打包与命令行入口 | `src/omni_md_toolkit/cli.py`、`__main__.py` | 定义 30 个子命令、定位 `scripts/`、`runpy` 透传参数与退出码、统一 UTF-8 标准输出/错误 |
 | 独立脚本层 | `scripts/*.py` | 每个脚本既可独立运行，也可被其他脚本按同目录文件路径 `_load()` 加载；转换、整理、门禁、修复各自成模块 |
 | 转换引擎 | `docx_merge_table.py`、`docx_pptx_to_md.py`、`doc_to_docx.py`、`extract_text_pdf.py`、`kindle_to_md.py`、`ocr_llm.py` | 按格式路由：Office 本地解析、文本 PDF 分栏抽取、电子书原生解包、扫描件渲染与作业单 |
 | 后处理与门禁 | `md_reorganizer.py`、`ad_clean.py`、`md_lint.py` | 版式自整理、广告清理、34 条只读门禁（7 E + 23 W + 4 I）及可选字符级无损比对 |
@@ -79,7 +105,7 @@ sequenceDiagram
 
 ### 3. 设计约束
 
-1. `scripts/` 的 14 个脚本保持独立脚本形态，不改成普通包内 import，也不移出 `scripts/`；安装时由打包配置随 wheel 带入。
+1. `scripts/` 的 30 个脚本保持独立脚本形态，不改成普通包内 import，也不移出 `scripts/`；安装时由打包配置随 wheel 带入。
 2. 脚本统一用 `sys.stdout.reconfigure(encoding="utf-8")`，不替换 `sys.stdout`，避免被宿主回收时关闭底层缓冲。
 3. 同一逻辑只保留一份实现：单文件与批量路径复用同一批库函数，避免两条链路漂移。
 4. 产物必须已自整理，门禁独立只读；`md_lint` 不依赖组装阶段的中间状态自证。
@@ -92,7 +118,7 @@ sequenceDiagram
 
 | Layer | Location | Responsibility |
 | --- | --- | --- |
-| Packaging and CLI | `src/omni_md_toolkit/cli.py`, `__main__.py` | Defines the 14 subcommands, locates `scripts/`, forwards arguments and exit codes via `runpy`, and forces UTF-8 stdout/stderr |
+| Packaging and CLI | `src/omni_md_toolkit/cli.py`, `__main__.py` | Defines the 30 subcommands, locates `scripts/`, forwards arguments and exit codes via `runpy`, and forces UTF-8 stdout/stderr |
 | Standalone scripts | `scripts/*.py` | Each script runs directly and can also be loaded by sibling scripts via `_load()` by file path; conversion, normalisation, gating and repair stay separate modules |
 | Conversion engines | `docx_merge_table.py`, `docx_pptx_to_md.py`, `doc_to_docx.py`, `extract_text_pdf.py`, `kindle_to_md.py`, `ocr_llm.py` | Format routing: local Office parsing, text-PDF column extraction, native e-book unpacking, scanned-page rendering and work sheets |
 | Post-processing and gate | `md_reorganizer.py`, `ad_clean.py`, `md_lint.py` | Layout normalisation, ad cleanup, 34-rule read-only gate (7 E + 23 W + 4 I) with optional character-level loss comparison |
@@ -111,7 +137,7 @@ sequenceDiagram
 
 ### 3. Design invariants
 
-1. The 14 scripts in `scripts/` stay standalone: they are not converted into regular imports or moved out of `scripts/`, and packaging includes them in the wheel.
+1. The 30 scripts in `scripts/` stay standalone: they are not converted into regular imports or moved out of `scripts/`, and packaging includes them in the wheel.
 2. Scripts use `sys.stdout.reconfigure(encoding="utf-8")` rather than replacing `sys.stdout`, so hosting/library reloads cannot close the underlying buffer.
 3. One implementation per piece of logic: single-file and batch paths share the same library functions.
 4. Delivered Markdown is always normalised, and `md_lint` remains read-only and never self-certifies from in-memory state.

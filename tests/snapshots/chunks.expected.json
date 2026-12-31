@@ -1,0 +1,39 @@
+{
+  "chunks": [
+    {
+      "heading_path": [
+        "综合样例"
+      ],
+      "chunk_index": 0,
+      "char_count": 49,
+      "text": "# 综合样例\n\n本段含 **粗体**、*斜体*、`inline <code>` 以及中文标点测试。"
+    },
+    {
+      "heading_path": [
+        "综合样例",
+        "列表与表格"
+      ],
+      "chunk_index": 1,
+      "char_count": 98,
+      "text": "## 列表与表格\n\n- 第一项内容\n- 第二项内容\n\n| 名称 | 数值 | 备注 |\n| --- | ---: | :---: |\n| 甲 | 12 | 正常 |\n| 乙 | 34 | 待核 |"
+    },
+    {
+      "heading_path": [
+        "综合样例",
+        "代码与引用"
+      ],
+      "chunk_index": 2,
+      "char_count": 102,
+      "text": "## 代码与引用\n\n```python\nprint(\"<tag> & 'quote'\")\n```\n\n> 引用里的话\n\n链接：[示例](https://example.com/a?x=1&y=2)\n\n---"
+    },
+    {
+      "heading_path": [
+        "综合样例",
+        "代码与引用"
+      ],
+      "chunk_index": 3,
+      "char_count": 21,
+      "text": "结尾段落含符号 <>&\"' 用于转义快照。"
+    }
+  ]
+}

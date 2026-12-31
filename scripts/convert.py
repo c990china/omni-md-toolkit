@@ -35,9 +35,13 @@ import re
 import sys
 import json
 import time
+import codecs
 import argparse
 import importlib.util
 import contextlib
+import tracemalloc
+import stat
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -77,6 +81,8 @@ TEXT_EXTS = {
     ".azw3": "kindle", ".mobi": "kindle", ".kf8": "kindle",
 }
 SCAN_EXTS = {".pdf": "pdf", ".png": "img", ".jpg": "img", ".jpeg": "img", ".webp": "img"}
+STREAM_EXTS = {".md", ".txt"}
+DEFAULT_CHUNK_SIZE = 1024 * 1024
 
 
 def classify_pdf(path):
@@ -225,6 +231,100 @@ def convert_scan(path, out_path, assets_dir, pages_dir=None, dpi=200):
     return md
 
 
+def stream_text_file(src, out_path, chunk_size=DEFAULT_CHUNK_SIZE, max_bytes=None,
+                     progress_mb=None, collect_stats=False):
+    """流式读写纯文本文件：增量 UTF-8 解码、BOM 只去一次、保留 CRLF。
+
+    返回内部结果字典：``stats`` / ``truncated`` / ``has_content``。
+    ``max_bytes`` 限制的是读取的输入字节数；超过时截断到前 ``max_bytes`` 字节。
+    """
+    if chunk_size <= 0:
+        raise ValueError("--chunk-size 必须为正整数")
+    if max_bytes is not None and max_bytes < 0:
+        raise ValueError("--max-bytes 不能为负数")
+    if progress_mb is not None and progress_mb <= 0:
+        raise ValueError("--progress 必须大于 0")
+
+    # 同路径保护：输入与输出为同一文件时禁止直接边读边写（会先截断清空输入），改走临时文件原子替换
+    _same = os.path.abspath(src) == os.path.abspath(out_path)
+    _out_dir = os.path.dirname(os.path.abspath(out_path)) or "."
+    _tmp_fd, _tmp_path = tempfile.mkstemp(prefix=".convert_stream_", suffix=".tmp", dir=_out_dir)
+    os.close(_tmp_fd)
+    _src_mode = stat.S_IMODE(os.stat(src).st_mode)
+    src_size = os.path.getsize(src)
+    truncated = max_bytes is not None and src_size > max_bytes
+    limit = max_bytes if truncated else None
+    mb = 1024.0 * 1024.0
+    progress_interval = progress_mb * mb if progress_mb is not None else None
+    next_progress = progress_interval
+    started = time.perf_counter()
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
+    bom_pending = True
+    has_content = False
+    bytes_read = 0
+    peak_bytes = 0
+
+    if collect_stats:
+        tracemalloc.start()
+    try:
+        with open(src, "rb") as fin, open(_tmp_path, "w", encoding="utf-8", newline="") as fout:
+            while True:
+                to_read = chunk_size
+                if limit is not None:
+                    remaining = limit - bytes_read
+                    if remaining <= 0:
+                        break
+                    if remaining < to_read:
+                        to_read = remaining
+                chunk = fin.read(to_read)
+                if not chunk:
+                    break
+                bytes_read += len(chunk)
+                at_eof = bytes_read >= src_size
+                # 到达 --max-bytes 截断边界时 final=False：缓冲区里被切断的多字节残片直接丢弃，
+                # 不把它变成 U+FFFD；正常读到文件末尾才 final=True。
+                text = decoder.decode(chunk, final=at_eof)
+                if bom_pending and text:
+                    if text.startswith("\ufeff"):
+                        text = text[1:]
+                    bom_pending = False
+                if text:
+                    fout.write(text)
+                    if not has_content and not text.isspace():
+                        has_content = True
+                if next_progress is not None and bytes_read >= next_progress:
+                    pct = (bytes_read / src_size * 100.0) if src_size else 100.0
+                    sys.stderr.write("[进度] 已处理 %.2f MB / %.2f MB (%.1f%%)\n"
+                                     % (bytes_read / mb, src_size / mb, pct))
+                    while next_progress <= bytes_read:
+                        next_progress += progress_interval
+                if at_eof or (limit is not None and bytes_read >= limit):
+                    break
+    finally:
+        if collect_stats:
+            _, peak_bytes = tracemalloc.get_traced_memory()
+            tracemalloc.stop()
+
+    try:
+        if _same:
+            os.chmod(_tmp_path, _src_mode)
+        os.replace(_tmp_path, out_path)
+    except BaseException:
+        try:
+            os.unlink(_tmp_path)
+        except OSError:
+            pass
+        raise
+    elapsed_ms = (time.perf_counter() - started) * 1000.0
+    stats = {
+        "input_bytes": src_size,
+        "output_bytes": os.path.getsize(out_path),
+        "elapsed_ms": round(elapsed_ms, 2),
+        "peak_kb": round(peak_bytes / 1024.0, 1),
+    }
+    return {"stats": stats, "truncated": truncated, "has_content": has_content}
+
+
 def postprocess(md, out_path, do_clean, ad_image):
     """版式自整理 → 广告清理。**任何交付产物都必须过这里**（除非显式 --no-clean）。"""
     if not do_clean:
@@ -264,7 +364,7 @@ def gate(md_path, src_path, quiet=False):
 
 
 def _emit_json(src, out_path, rc, started, status, gate_ran=False, gate_passed=None,
-               gate_rc=None, error=None):
+               gate_rc=None, error=None, stats=None):
     payload = {
         "input": str(src),
         "output": str(out_path),
@@ -279,18 +379,51 @@ def _emit_json(src, out_path, rc, started, status, gate_ran=False, gate_passed=N
         },
         "error": error,
     }
+    if stats is not None:
+        payload["stats"] = stats
     sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
     sys.stdout.flush()
 
 
-def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=False, src_for_loss=None, pdf_engine="extract_text", pages_dir=None, dpi=200, keep_decor=False, json_output=False):
-    started = time.time()
-    out_path = out or (os.path.splitext(src)[0] + ".md")
+def _config_out_dir():
+    try:
+        from omni_md_toolkit import config as _config
+    except ImportError:
+        cfg_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "src", "omni_md_toolkit", "config.py")
+        spec = importlib.util.spec_from_file_location("omni_md_toolkit_config_convert", cfg_path)
+        _config = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_config)
+    try:
+        cfg = _config.load_config()
+    except Exception as exc:
+        sys.stderr.write("[警告] 配置无效，已忽略：%s\n" % exc)
+        return None
+    if cfg.errors:
+        sys.stderr.write("[警告] 配置存在错误，已忽略配置文件：%s\n" % "; ".join(cfg.errors))
+        return None
+    out_dir = cfg.effective.get("defaults", {}).get("out_dir", "")
+    if not out_dir:
+        return None
+    if not os.path.isabs(out_dir):
+        out_dir = os.path.join(str(cfg.project_dir), out_dir)
+    return out_dir
 
-    def finish(rc, status, gate_ran=False, gate_passed=None, gate_rc=None, error=None):
+
+def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=False, src_for_loss=None, pdf_engine="extract_text", pages_dir=None, dpi=200, keep_decor=False, json_output=False, stream=False, chunk_size=DEFAULT_CHUNK_SIZE, max_bytes=None, fail_on_large=False, progress=None, stats=False):
+    started = time.time()
+    if out is None:
+        out = os.path.splitext(src)[0] + ".md"
+        out_dir = _config_out_dir()
+        if out_dir:
+            out = os.path.join(out_dir, os.path.basename(out))
+    out_path = out
+
+    def finish(rc, status, gate_ran=False, gate_passed=None, gate_rc=None, error=None, stats=None):
         if json_output:
             _emit_json(src, out_path, rc, started, status, gate_ran=gate_ran,
-                       gate_passed=gate_passed, gate_rc=gate_rc, error=error)
+                       gate_passed=gate_passed, gate_rc=gate_rc, error=error, stats=stats)
         return rc
 
     if not os.path.isfile(src):
@@ -298,6 +431,10 @@ def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=Fa
         return finish(2, "error", error="源文件不存在或不是文件：%s" % src)
 
     ext = os.path.splitext(src)[1].lower()
+    if stream and ext not in STREAM_EXTS:
+        msg = "--stream 仅支持纯文本输入（.md/.txt），不支持：%s" % ext
+        sys.stderr.write("[错误] %s\n" % msg)
+        return finish(1, "failed", error=msg)
     stem = os.path.splitext(os.path.basename(src))[0]
     base_dir = os.path.dirname(os.path.abspath(out_path))
     # 资源目录名去掉尾随空格/点：Windows 不允许，否则目录能建但里面任何文件都写不进去
@@ -325,6 +462,37 @@ def run(src, out=None, assets_dir=None, do_clean=True, do_gate=True, ad_image=Fa
     else:
         route = "文本型(%s)" % kind
     sys.stderr.write("[路由] %s -> %s\n" % (src, route))
+
+    if stream:
+        sys.stderr.write("[提示] --stream：已跳过自整理/门禁\n")
+        if fail_on_large and max_bytes is not None and os.path.getsize(src) > max_bytes:
+            msg = "输入文件 %d 字节超过 --max-bytes=%d（--fail-on-large）" % (
+                os.path.getsize(src), max_bytes)
+            sys.stderr.write("[错误] %s\n" % msg)
+            return finish(1, "failed", error=msg)
+        try:
+            info = stream_text_file(
+                src, out_path, chunk_size=chunk_size, max_bytes=max_bytes,
+                progress_mb=progress, collect_stats=stats)
+        except (OSError, ValueError) as e:
+            msg = "流式转换失败：%s" % e
+            sys.stderr.write("[错误] %s\n" % msg)
+            return finish(1, "failed", error=msg)
+        s = info["stats"]
+        if info["truncated"]:
+            sys.stderr.write("[警告] 输入文件 %d 字节超过 --max-bytes=%d，已截断为前 %d 字节\n"
+                             % (s["input_bytes"], max_bytes, max_bytes))
+        if not info["has_content"]:
+            msg = "转换产物无有效内容（流式输出为空或均为空白）：%s" % out_path
+            sys.stderr.write("[错误] %s\n" % msg)
+            return finish(1, "failed", gate_ran=False, error=msg)
+        sys.stderr.write("[流式] 已写: %s (%d 字节)\n" % (out_path, s["output_bytes"]))
+        if stats and not json_output:
+            sys.stdout.write(json.dumps(s, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+        sys.stderr.write("[完成] 交付：%s（流式，已跳过自整理/门禁）\n" % out_path)
+        return finish(0, "success", gate_ran=False, gate_passed=None, gate_rc=None,
+                      stats=s if stats else None)
 
     if kind in ("scan", "img"):
         try:
@@ -414,12 +582,26 @@ def main():
     ap.add_argument("--source", default=None, help="原文件（用于字符级多重集比对）")
     ap.add_argument("--json", dest="json_output", action="store_true",
                     help="stdout 只输出一行机器可读 JSON，人类日志走 stderr")
+    ap.add_argument("--stream", action="store_true",
+                    help="流式转换（仅支持 .md/.txt）：按块读写、内存有界，跳过自整理/门禁")
+    ap.add_argument("--chunk-size", type=int, default=DEFAULT_CHUNK_SIZE,
+                    help="流式读取块大小（字节，默认 1048576 即 1MB）")
+    ap.add_argument("--max-bytes", type=int, default=None,
+                    help="流式输入字节上限（超过则截断，默认不限）")
+    ap.add_argument("--fail-on-large", action="store_true",
+                    help="输入超过 --max-bytes 时直接报错而不是截断")
+    ap.add_argument("--progress", nargs="?", const=1.0, type=float, default=None, metavar="MB",
+                    help="流式处理每 N MB 在 stderr 打印一行进度（默认 1MB）")
+    ap.add_argument("--stats", action="store_true",
+                    help="流式结束输出 JSON 统计：input_bytes/output_bytes/elapsed_ms/peak_kb")
     a = ap.parse_args()
 
     return run(a.src, a.output, a.assets_dir, not a.no_clean, not a.no_gate, a.ad_image,
                a.source, pdf_engine=a.pdf_engine,
                pages_dir=a.pages_dir, dpi=a.dpi, keep_decor=a.keep_decor,
-               json_output=a.json_output)
+               json_output=a.json_output, stream=a.stream, chunk_size=a.chunk_size,
+               max_bytes=a.max_bytes, fail_on_large=a.fail_on_large,
+               progress=a.progress, stats=a.stats)
 
 
 if __name__ == "__main__":

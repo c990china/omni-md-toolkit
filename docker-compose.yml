@@ -1,0 +1,9 @@
+services:
+  omni-md-toolkit:
+    build: .
+    image: omni-md-toolkit:latest
+    working_dir: /data
+    user: "${UID:-10001}:${GID:-10001}"
+    volumes:
+      - ./:/data
+    entrypoint: ["omni-md-toolkit"]

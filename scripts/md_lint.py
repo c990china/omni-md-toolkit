@@ -8,6 +8,7 @@ Markdown 做体检，输出「规则码 + 行号 + 原文片段」的清单，�
 
 用法：
   python md_lint.py "a.md"                       # 单文件体检
+  python md_lint.py "a.md" "b.md"                # 一次体检多个文件（pre-commit 传参形态）
   python md_lint.py "待整理目录" [-r]             # 目录下所有 .md（-r 递归）
   python md_lint.py "a.md" --source "a.docx"      # 附带无损比对（docx/pdf/txt）
   python md_lint.py "目录" --source-ext docx      # 目录模式下自动按同名源文件比对
@@ -37,6 +38,7 @@ import json
 import glob
 import shutil
 import argparse
+import importlib.util
 from collections import Counter
 from urllib.parse import unquote
 
@@ -751,10 +753,21 @@ def lint_file(path, opt):
 
 
 def collect_targets(target, opt):
-    if os.path.isfile(target):
-        return [target]
-    pat = os.path.join(target, "**", "*.md") if opt.recursive else os.path.join(target, "*.md")
-    return sorted(glob.glob(pat, recursive=opt.recursive))
+    targets = [target] if isinstance(target, str) else list(target)
+    files = []
+    seen = set()
+    for t in targets:
+        if os.path.isfile(t):
+            cand = [t]
+        else:
+            pat = os.path.join(t, "**", "*.md") if opt.recursive else os.path.join(t, "*.md")
+            cand = sorted(glob.glob(pat, recursive=opt.recursive))
+        for f in cand:
+            key = os.path.normcase(os.path.abspath(f))
+            if key not in seen:
+                seen.add(key)
+                files.append(f)
+    return files
 
 
 def print_report(rep, opt):
@@ -803,10 +816,36 @@ def print_rules():
         print("%-12s %-4s %s" % (code, level, name))
 
 
+def _load_config_module():
+    try:
+        from omni_md_toolkit import config as _config
+        return _config
+    except ImportError:
+        cfg_path = os.path.join(
+            os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+            "src", "omni_md_toolkit", "config.py")
+        spec = importlib.util.spec_from_file_location("omni_md_toolkit_config_lint", cfg_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+
+def _config_fail_on():
+    try:
+        cfg = _load_config_module().load_config()
+    except Exception as exc:
+        print("[警告] 配置无效，已忽略：%s" % exc, file=sys.stderr)
+        return None
+    if cfg.errors:
+        print("[警告] 配置存在错误，已忽略配置文件：%s" % "; ".join(cfg.errors), file=sys.stderr)
+        return None
+    return cfg.effective.get("lint", {}).get("fail_on")
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="MD 自整理体检（只读扫描，绝不修改文件）")
-    ap.add_argument("target", nargs="?", help="待体检的 .md 文件或目录")
+    ap.add_argument("targets", nargs="*", help="待体检的 .md 文件或目录，可传多个")
     ap.add_argument("-r", "--recursive", action="store_true", help="目录模式下递归子目录")
     ap.add_argument("--json", action="store_true", help="输出 JSON")
     ap.add_argument("--source", default=None,
@@ -815,26 +854,28 @@ def main():
                     help="目录模式：按同名同目录的该扩展名源文件做无损比对，如 docx")
     ap.add_argument("--source-dir", default=None,
                     help="目录模式：源文件所在目录（默认与 MD 同目录）")
-    ap.add_argument("--fail-on", choices=["error", "warning", "none"], default="error",
-                    help="判定失败的门槛（默认 error）")
+    ap.add_argument("--fail-on", choices=["error", "warning", "none"], default=None,
+                    help="判定失败的门槛（默认 error；.omni.toml 的 [lint] fail_on 可覆盖默认）")
     ap.add_argument("--strict", action="store_true",
                     help="严格模式：存在任意 W 级问题也返回退出码 1")
     ap.add_argument("--max-per-rule", type=int, default=3, help="每条规则最多列几条样例")
     ap.add_argument("--ignore", default="", help="忽略的规则码，逗号分隔")
     ap.add_argument("--list-rules", action="store_true", help="打印规则码表后退出")
     a = ap.parse_args()
+    if a.fail_on is None:
+        a.fail_on = _config_fail_on() or "error"
 
     if a.list_rules:
         print_rules()
         return 0
-    if not a.target:
+    if not a.targets:
         ap.error("缺少待体检目标；用 --list-rules 查看规则码表")
 
     opt = a
 
-    files = collect_targets(a.target, opt)
+    files = collect_targets(a.targets, opt)
     if not files:
-        sys.stderr.write("[错误] 未找到任何 .md：%s\n" % a.target)
+        sys.stderr.write("[错误] 未找到任何 .md：%s\n" % ", ".join(a.targets))
         return 3
 
     ignored = set(x.strip().upper() for x in a.ignore.split(",") if x.strip())

@@ -3,6 +3,6 @@
 
 命令行入口：``omni-md-toolkit <子命令>``（短别名 ``omdt``），或 ``python -m omni_md_toolkit``。
 """
-__version__ = "1.4.0"
+__version__ = "1.4.1"
 
 __all__ = ["__version__"]

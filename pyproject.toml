@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "omni-md-toolkit"
-version = "1.4.0"
+version = "1.4.1"
 description = "任意文档一键转成干净、合规、可人工审阅的 Markdown：Word / Excel / PPT / PDF / 图片 / 网页 / 邮件 / Kindle 电子书 | Turn any document into clean, reviewable Markdown"
 readme = "README.md"
 license = "MIT"
@@ -62,12 +62,13 @@ omni-md-toolkit = "omni_md_toolkit.cli:main"
 omdt = "omni_md_toolkit.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "ruff>=0.6"]
+dev = ["pytest>=7", "ruff>=0.6", "hypothesis>=6", "mypy>=1.10"]
+rag = ["langchain-core>=0.2", "llama-index-core>=0.10", "haystack-ai>=2.0"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/omni_md_toolkit"]
 
-# 14 个脚本保持「独立脚本」形态放在仓库的 scripts/ 下（彼此按同目录文件路径互相加载），
+# 25 个脚本保持「独立脚本」形态放在仓库的 scripts/ 下（彼此按同目录文件路径互相加载），
 # 安装时整目录随包带上，运行入口按 __file__ 定位，脚本本身零改动。
 [tool.hatch.build.targets.wheel.force-include]
 "scripts" = "omni_md_toolkit/scripts"
@@ -96,6 +97,16 @@ include = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+follow_imports = "silent"
+# 宽松起步：先保证 `mypy src` 通过，再逐步收紧
+check_untyped_defs = false
+disallow_untyped_defs = false
 
 [tool.ruff]
 target-version = "py310"

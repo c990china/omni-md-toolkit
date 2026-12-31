@@ -1,4 +1,10 @@
 # Changelog
+# Changelog
+
+## [1.4.1] - 2026-12-30
+
+- Wave4 真 bug 修复：convert --stream 同文件保护（#31）、serve_http 去二次解码（#32）、redact/encoding_fix/md_rewrite/glossary_check 写回保留权限（#35/#45/#57/#67）、glossary 空 variant 校验（#67）、toc --insert --json 同时写回（#55）。
+- Wave0-3 功能合并：bundle_export、属性/快照/fuzz 测试、pre-commit workflow、frontmatter、jsonl、统一配置、dir_tree、link_audit、fts_index、cmd_ref、feed_gen、wiki_graph、doc_contract。
 
 All notable changes to this project are documented in this file.
 

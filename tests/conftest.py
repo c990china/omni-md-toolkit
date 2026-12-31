@@ -12,13 +12,7 @@ SCRIPTS = REPO_ROOT / "scripts"
 
 # 与 src/omni_md_toolkit/cli.py 的 COMMANDS 保持一致：每个子命令都必须有对应脚本
 ALL_SCRIPTS = [
-    "ad_clean", "bm25", "convert", "dedupe", "doc_to_docx", "docx_merge_table", "docx_pptx_to_md",
-    "eml_to_md", "extract_text_pdf", "fix_tables", "ipynb_to_md", "kindle_to_md",
-    "ingest", "llm_review", "md_lint", "md_reorganizer", "media_extract", "ocr_llm",
-    "pipeline", "structured_to_md", "subtitle_to_md", "chunk", "normalize", "search_md", "corpus_stats", "meta_extract", "table_extract",
-    "merge_md", "split_md", "toc_md",
-    "md2html", "md2docx",
-    "doctor", "completion",
+    "ad_clean", "adoc_to_md", "bench_md", "bm25", "bundle_export", "chunk", "cmd_ref", "completion", "config_md", "convert", "corpus_stats", "dedupe", "dir_tree", "doc_contract", "doc_to_docx", "doctor", "docx_merge_table", "docx_pptx_to_md", "eml_to_md", "eval_retrieval", "extract_text_pdf", "feed_gen", "fix_tables", "frontmatter", "fts_index", "html_to_md", "hybrid_search", "ingest", "ipynb_to_md", "jsonl_export", "kindle_to_md", "link_audit", "llm_review", "mcp_server", "md2docx", "md2html", "md_diff", "md_lint", "md_reorganizer", "media_extract", "merge_md", "meta_extract", "name_norm", "normalize", "ocr_llm", "org_to_md", "package_check", "pipeline", "plugins", "redact_md", "release_notes", "report_md", "search_md", "serve_http", "site_map", "snippet_extract", "split_md", "structured_to_md", "subtitle_to_md", "table_extract", "toc_md", "watch_md", "wiki_graph", "xlsx_to_md",
 ]
 
 
@@ -171,3 +165,12 @@ def sample_pdf(tmp_path):
 def sample_epub(tmp_path):
     return make_epub(tmp_path / "book.epub")
 
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--update-snapshots",
+        action="store_true",
+        default=False,
+        help="用当前输出重写 tests/snapshots/ 下的 golden 快照",
+    )

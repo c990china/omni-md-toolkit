@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """omni-md-toolkit 命令行入口：``omni-md-toolkit <子命令> [参数…]``。
 
-18 个脚本保持「独立脚本」形态（仓库的 ``scripts/*.py``，仍可 ``python scripts/xxx.py`` 直接运行，
+25 个脚本保持「独立脚本」形态（仓库的 ``scripts/*.py``，仍可 ``python scripts/xxx.py`` 直接运行，
 彼此按同目录文件路径互相加载）。本入口只做一件事：把子命令名映射到对应脚本，
 用 runpy 以 ``__main__`` 身份执行——参数原样透传，退出码原样返回
 （各脚本的退出码有含义：0 成功 / 1 失败 / 2 待当前模型接手 / 3 门禁不可信等）。
@@ -18,6 +18,7 @@ COMMANDS = {
     "convert": "单文件统一入口：任意格式 → 同名 .md（转换 → 自整理 → 清理 → 门禁）",
     "pipeline": "目录级批量流水线（转换 → 自整理 → 清理 → 门禁 → 汇总报告）",
     "ingest": "增量摄取清单：按 sha256 只对新增 / 变更的 Markdown 重新分块或触发回调",
+    "bundle_export": "离线打包导出：Markdown 与引用资源打 ZIP + checksums.json 哈希校验",
     "md_reorganizer": "版式自整理内核：断行、标题层级、表格保护与修补（幂等）",
     "md_lint": "质量门禁：41 条规则的只读体检，E/W/I 三级（--json 机器可读）",
     "fix_tables": "Markdown 表格事后修复（默认只预览，--apply 才写盘）",
@@ -29,6 +30,7 @@ COMMANDS = {
     "kindle_to_md": "Kindle 电子书（azw3 / mobi / kf8 / epub）本地原生解包抽取",
     "ocr_llm": "扫描件 / 图片：渲染页面并交作业单，由当前模型看图写稿（不做 OCR）",
     "media_extract": "跨格式图片抽离落盘 + alt 作业单",
+    "html_to_md": "HTML → Markdown（纯标准库，正文抽取 / 链接转绝对 / 去图片）",
     "llm_review": "语义核对作业单：列出需按原文核对的点，交给当前模型处理",
     "md2html": "反向转换：Markdown → 自包含单文件 HTML（目录 / 表格 / 代码 / 图片内联）",
     "md2docx": "反向转换：Markdown → Word (.docx)（标题样式 / 表格 / 代码 / 图片）",
@@ -39,8 +41,12 @@ COMMANDS = {
     "ipynb_to_md": "Jupyter Notebook → Markdown（markdown + 代码块，可选输出/图片落盘）",
     "structured_to_md": "JSON / XML / YAML → Markdown（对象转标题树，数组对象转表格）",
     "chunk": "RAG 分块：Markdown → JSONL 分块（heading/chars/token，中文感知断块）",
+    "jsonl": "记录导出：Markdown 按标题切段 → JSONL 记录（heading/level/行号，可带 frontmatter meta）",
+    "adoc_to_md": "AsciiDoc (.adoc) → Markdown（标题/列表/代码块/表格/引用/行内格式）",
+    "org_to_md": "Org-mode (.org) → Markdown（标题/列表/代码块/表格/元数据 frontmatter）",
     "search_md": "本地全文检索：目录/文件大小写不敏感、正则、整词查找（纯标准库）",
     "corpus_stats": "语料统计：md 语料目录总览（规模、结构、质量、语言占比、分块预览）",
+    "frontmatter": "YAML frontmatter 读写与校验（get/set/check，纯标准库）",
     "toc": "生成 Markdown 目录（GitHub 风格锚点，支持深度与有序列表）",
     "split": "按指定标题级别把 Markdown 拆成多个文件（可生成 index.md）",
     "merge": "按顺序合并多个 Markdown（空行分隔，可选目录与标题）",
@@ -49,6 +55,30 @@ COMMANDS = {
     "table_extract": "Markdown 表格结构化抽取：GFM → JSON / CSV",
     "meta_extract": "文档元数据启发式抽取：标题、作者、日期、关键词、语言",
     "normalize": "中文 Markdown 规范化：全角/弯引号/标点/零宽/空白（默认只预览，--apply 写盘）",
+    "config": "统一配置文件 .omni.toml：查看生效配置与校验语法/未知键",
+    "dir_tree": "目录树与文件清单：可视化目录树 + 逐文件大小/时间/扩展名/sha256，支持 JSON/CSV 导出",
+    "link_audit": "Markdown 链接与资源完整性检查及安全修复（锚点/引用/外部 URL）",
+    "fts_index": "离线 SQLite FTS5 全文索引：增量构建、关键词检索与统计（纯标准库）",
+    "cmd_ref": "CLI 命令参考文档导出：Markdown / roff man / JSON，支持 --check 漂移校验",
+    "feed_gen": "Markdown 语料订阅源生成：按 frontmatter 生成 RSS 2.0 / Atom 1.0 XML",
+    "wiki_graph": "Markdown 知识库反链图：解析文档间链接，导出 backlinks.json 与 Graphviz DOT",
+    "doc_contract": "文档契约合规检查：按契约 JSON 校验章节结构、标题层级与 frontmatter（--strict 门禁）",
+    "serve": "本地 HTTP API：纯标准库 JSON 服务（convert / lint / fix_tables / reorganize）",
+    "redact": "入库前脱敏：扫描密钥/个人信息并打码（默认预览，--apply 写回，--json 报告）",
+    "xlsx_to_md": "XLSX → Markdown：纯标准库解析 OOXML，多表 / 合并单元格 / 日期 / JSON",
+    "mcp": "MCP stdio 服务（逐行 NDJSON 的 JSON-RPC 2.0，暴露 convert/lint/reorganize/fix_tables/ad_clean）",
+    "watch": "目录监听增量转换：源文件增改删自动重转（sha256 清单，--once 可脚本化）",
+    "eval_retrieval": "检索评估：内置 substring/lexical 基线检索器，输出 hit@k / recall@k / MRR / NDCG@k",
+    "release_notes": "版本一致性与发布说明：从 CHANGELOG 抽取版本段，--check 校验版本号三处一致",
+    "plugins": "插件机制：列出内置子命令与第三方 entry point 插件，并调用插件",
+    "snippets": "代码块抽取：列出/导出 Markdown 围栏代码块，可选 Python 语法检查",
+    "hybrid": "混合检索：词法 + 短语 + 可选向量召回，RRF / 线性融合（纯标准库）",
+    "md_diff": "Markdown 结构差异：比较两文件的标题/文本/代码块/表格/链接变化",
+    "bench": "性能基准套件：转换 / 分块 / 检索 / 体检（合成语料可复现，Markdown 报告）",
+    "package_check": "打包前自检：元数据、README、版本一致性与超大跟踪文件（--json 机器可读）",
+    "report": "单文件 HTML 报告：汇总 md_lint / corpus_stats / eval 结果（可离线打开）",
+    "name_norm": "批量文件名规范化与碰撞检测：全半角/非法字符/分隔符/大小写/长度（默认 dry-run）",
+    "site_map": "目录级站点地图：扫描 Markdown 目录生成 sitemap.xml 与 nav.json（标题树 / 链接 / slug）",
 }
 
 # 子命令名与脚本文件名不一致时的映射（脚本仍保持 toc_md.py / split_md.py / merge_md.py 独立形态）
@@ -56,7 +86,19 @@ _SCRIPT_ALIASES = {
     "toc": "toc_md",
     "split": "split_md",
     "merge": "merge_md",
+    "jsonl": "jsonl_export",
+    "config": "config_md",
+    "serve": "serve_http",
+    "redact": "redact_md",
+    "mcp": "mcp_server",
+    "watch": "watch_md",
+    "eval": "eval_retrieval",
+    "snippets": "snippet_extract",
+    "hybrid": "hybrid_search",
+    "bench": "bench_md",
+    "report": "report_md",
 }
+
 
 _SCRIPTS_MARKERS = ("convert.py", "pipeline.py")
 
@@ -123,7 +165,8 @@ def main(argv=None):
     )
     parser.add_argument("--version", action="version",
                         version="omni-md-toolkit " + __version__)
-    parser.add_argument("command", choices=[*COMMANDS, "list"], metavar="command",
+    parser.add_argument("command", choices=[*COMMANDS, *_SCRIPT_ALIASES, "list"],
+                        metavar="command",
                         help="子命令（见下方列表；list 列出全部子命令）")
     parser.add_argument("args", nargs=argparse.REMAINDER, metavar="...",
                         help="透传给子命令的参数")
